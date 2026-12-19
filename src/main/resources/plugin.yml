@@ -1,0 +1,85 @@
+name: cpi18n
+version: '${project.version}'
+main: cn.comicalpixel.cpi18n.Cpi18n
+description: A MineCraft Plugin Named cpi18n Of Global Language Change
+author: SmallGodGold
+maintainer: XueBaiXD
+website: https://github.com/XueBaiXD
+# 1.8 ignores this key; flattened servers must not remap the plugin's material lookup to legacy IDs.
+api-version: '1.13'
+softdepend: [packetevents, PlaceholderAPI]
+commands:
+  lang:
+    description: 打开语言选择界面或直接设置语言
+    usage: /lang [locale]
+    aliases: [language]
+  cpi18n:
+    description: 管理 cpi18n 插件与玩家语言
+    usage: /cpi18n [help|admin|info|set|reload|version|languages|dependency|validate|debug|test|trace|stats|missing|cache|lock|terms|protect]
+permissions:
+  cpi18n.use:
+    description: 允许使用 /lang 命令和语言选择界面
+    default: true
+  cpi18n.admin:
+    description: 打开只读管理面板（各入口仍需对应的查看权限）
+    default: op
+  cpi18n.reload:
+    description: 允许重载 cpi18n 配置
+    default: op
+  cpi18n.info:
+    description: 允许查看服务器和玩家语言信息
+    default: op
+  cpi18n.set:
+    description: 允许设置玩家语言
+    default: op
+  cpi18n.languages:
+    description: 查看语言包状态
+    default: op
+  cpi18n.dependency:
+    description: 查看依赖状态
+    default: op
+  cpi18n.cache:
+    description: 查看翻译缓存
+    default: op
+  cpi18n.cache.clear:
+    description: 清空翻译缓存或按语言和原文删除缓存模板（另需 cpi18n.cache）
+    default: op
+  cpi18n.validate:
+    description: 检查配置、语言包、词典和缓存状态
+    default: op
+  cpi18n.test:
+    description: 在本地预览目标语言的译文
+    default: op
+  cpi18n.trace:
+    description: 在本地诊断译文来源、跳过原因和缓存状态
+    default: op
+  cpi18n.stats:
+    description: 查看翻译命中、保护、缺失、延迟和远程队列统计
+    default: op
+  cpi18n.missing:
+    description: 分页查看缺失的界面译文及高频原文
+    default: op
+  cpi18n.missing.edit:
+    description: 忽略或清空界面采样（另需 cpi18n.missing，添加术语还需 cpi18n.terms 和 cpi18n.terms.edit）
+    default: op
+  cpi18n.lock:
+    description: 查看或管理语言锁定
+    default: op
+  cpi18n.lock.edit:
+    description: 修改语言锁定
+    default: op
+  cpi18n.terms:
+    description: 查看增量术语，查询、搜索、检查冲突并校验合并术语
+    default: op
+  cpi18n.terms.edit:
+    description: 添加、移除增量术语或重载词典（另需 cpi18n.terms）
+    default: op
+  cpi18n.protect:
+    description: 查看保护词
+    default: op
+  cpi18n.protect.edit:
+    description: 编辑保护词
+    default: op
+  cpi18n.debug:
+    description: 查看翻译调试状态
+    default: op

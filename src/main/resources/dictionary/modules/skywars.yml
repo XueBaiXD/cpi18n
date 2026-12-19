@@ -1,0 +1,57 @@
+# 空岛战争 · 模式与选项
+"skywars": {en: "SkyWars", zh_cn: "空岛战争", zh_tw: "空島戰爭"}
+"sky wars": {en: "SkyWars", zh_cn: "空岛战争", zh_tw: "空島戰爭"}
+"solo skywars": {en: "Solo SkyWars", zh_cn: "单人空岛战争", zh_tw: "單人空島戰爭"}
+"team skywars": {en: "Team SkyWars", zh_cn: "组队空岛战争", zh_tw: "組隊空島戰爭"}
+"ranked skywars": {en: "Ranked SkyWars", zh_cn: "排位空岛战争", zh_tw: "積分空島戰爭"}
+"mega skywars": {en: "Mega SkyWars", zh_cn: "大型空岛战争", zh_tw: "大型空島戰爭"}
+"solo mode": {en: "Solo Mode", zh_cn: "单人模式", zh_tw: "單人模式"}
+"teams mode": {en: "Teams Mode", zh_cn: "组队模式", zh_tw: "組隊模式"}
+"normal mode": {en: "Normal Mode", zh_cn: "普通模式", zh_tw: "普通模式"}
+"insane mode": {en: "Insane Mode", zh_cn: "疯狂模式", zh_tw: "瘋狂模式"}
+"lab mode": {en: "Lab Mode", zh_cn: "实验室模式", zh_tw: "實驗室模式"}
+"map selector": {en: "Map Selector", zh_cn: "地图选择器", zh_tw: "地圖選擇器"}
+"chest voting": {en: "Chest Voting", zh_cn: "宝箱投票", zh_tw: "寶箱投票"}
+"basic chests": {en: "Basic Chests", zh_cn: "基础宝箱", zh_tw: "基礎寶箱"}
+"normal chests": {en: "Normal Chests", zh_cn: "普通宝箱", zh_tw: "普通寶箱"}
+"overpowered chests": {en: "Overpowered Chests", zh_cn: "强力宝箱", zh_tw: "強力寶箱"}
+
+# 岛屿、战利品与事件
+"starting island": {en: "Starting Island", zh_cn: "出生岛", zh_tw: "出生島"}
+"center island": {en: "Center Island", zh_cn: "中心岛", zh_tw: "中心島"}
+"middle island": {en: "Middle Island", zh_cn: "中岛", zh_tw: "中島"}
+"mid chests": {en: "Mid Chests", zh_cn: "中岛宝箱", zh_tw: "中島寶箱"}
+"island chests": {en: "Island Chests", zh_cn: "岛上宝箱", zh_tw: "島上寶箱"}
+"chest loot": {en: "Chest Loot", zh_cn: "宝箱战利品", zh_tw: "寶箱戰利品"}
+"refill": {en: "Refill", zh_cn: "补给", zh_tw: "補給"}
+"chest refill": {en: "Chest Refill", zh_cn: "宝箱补给", zh_tw: "寶箱補給"}
+"chests refilled": {en: "Chests Refilled", zh_cn: "宝箱已补满", zh_tw: "寶箱已補滿"}
+"chests will refill in": {en: "Chests will refill in", zh_cn: "距离宝箱补给还有", zh_tw: "距離寶箱補給還有"}
+"next event": {en: "Next Event", zh_cn: "下一事件", zh_tw: "下一個事件"}
+"doom": {en: "Doom", zh_cn: "末日降临", zh_tw: "末日降臨"}
+"corrupted game": {en: "Corrupted Game", zh_cn: "腐化对局", zh_tw: "腐化對局"}
+"fell into the void": {en: "Fell into the Void", zh_cn: "掉入了虚空", zh_tw: "掉入了虛空"}
+"was knocked into the void by": {en: "Was knocked into the Void by", zh_cn: "被击落虚空，击退者：", zh_tw: "被擊落虛空，擊退者："}
+"players remaining": {en: "Players Remaining", zh_cn: "剩余玩家", zh_tw: "剩餘玩家"}
+
+# 职业、技能、灵魂与外观
+"kit": {en: "Kit", zh_cn: "职业", zh_tw: "職業"}
+"kits": {en: "Kits", zh_cn: "职业列表", zh_tw: "職業清單"}
+"kit selector": {en: "Kit Selector", zh_cn: "职业选择器", zh_tw: "職業選擇器"}
+"select a kit": {en: "Select a Kit", zh_cn: "选择职业", zh_tw: "選擇職業"}
+"selected kit": {en: "Selected Kit", zh_cn: "已选职业", zh_tw: "已選職業"}
+"random kit": {en: "Random Kit", zh_cn: "随机职业", zh_tw: "隨機職業"}
+"kit editor": {en: "Kit Editor", zh_cn: "职业编辑器", zh_tw: "職業編輯器"}
+"perks": {en: "Perks", zh_cn: "天赋", zh_tw: "天賦"}
+"perk shop": {en: "Perk Shop", zh_cn: "天赋商店", zh_tw: "天賦商店"}
+"soul well": {en: "Soul Well", zh_cn: "灵魂之井", zh_tw: "靈魂之井"}
+"soul harvester": {en: "Soul Harvester", zh_cn: "灵魂收割者", zh_tw: "靈魂收割者"}
+"soul capacity": {en: "Soul Capacity", zh_cn: "灵魂容量", zh_tw: "靈魂容量"}
+"souls collected": {en: "Souls Collected", zh_cn: "已收集灵魂数", zh_tw: "已收集靈魂數"}
+"heads collected": {en: "Heads Collected", zh_cn: "已收集头颅数", zh_tw: "已收集頭顱數"}
+"angel of death": {en: "Angel of Death", zh_cn: "死亡天使", zh_tw: "死亡天使"}
+"cages": {en: "Cages", zh_cn: "出生笼", zh_tw: "出生籠"}
+"cage selector": {en: "Cage Selector", zh_cn: "出生笼选择器", zh_tw: "出生籠選擇器"}
+"projectile trails": {en: "Projectile Trails", zh_cn: "弹射物尾迹", zh_tw: "投射物軌跡"}
+"kill effects": {en: "Kill Effects", zh_cn: "击杀特效", zh_tw: "擊殺特效"}
+"victory dances": {en: "Victory Dances", zh_cn: "胜利舞蹈", zh_tw: "勝利舞蹈"}

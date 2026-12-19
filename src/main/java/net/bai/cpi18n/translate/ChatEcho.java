@@ -1,0 +1,98 @@
+package net.bai.cpi18n.translate;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Stateless checks on visible chat, never on click/hover data. No second history of private messages. */
+public final class ChatEcho {
+    private static final Pattern COLOR = Pattern.compile("(?i)[§&](?:#[a-f0-9]{6}|[a-f0-9k-orx])");
+    private static final String NAME = "[~～]?[\\p{L}\\p{N}_]{1,24}";
+    private static final String TAG = "(?:\\[[^\\]\\r\\n]{1,32}\\]|【[^】\\r\\n]{1,32}】)\\s*";
+    private static final String PERSON = "(?:" + TAG + "){0,2}" + NAME;
+    private static final String ARROW = "(?:-+>|=>|→|➜|➤|»|➝|至|对|對)";
+    private static final String SEP = "\\s*(?:[:：›>❯┃|]|" + ARROW + ")\\s*";
+    private static final Pattern PRIVATE_COMMAND = Pattern.compile(
+            "(?i)^(?:" + PERSON + SEP + ")?/(?:[a-z0-9_.-]+:)?"
+            + "(?:msg|tell|whisper|w|m|pm|dm|message|reply|r|emsg|etell|ewhisper|er|私聊|私信)\\s+\\S");
+    private static final Pattern PRIVATE = Pattern.compile("(?i)^(?:" + TAG + "){0,3}(?:"
+            + "[\\[【(（](?:pm|dm|msg|whisper|private(?: message)?|私聊|私信|密语|密語)[\\]】)）]\\s*\\S"
+            + "|[\\[【(（]\\s*" + PERSON + "\\s*" + ARROW + "\\s*" + PERSON + "\\s*[\\]】)）]\\s*\\S"
+            + "|" + NAME + "\\s*" + ARROW + "\\s*" + PERSON + SEP + "\\S"
+            + "|[\\[【(（]?(?:(?:(?:pm |msg |dm )?(?:from|to))\\s+|(?:来自|來自|发给|發給|发送给|發送給)\\s*)" + PERSON
+            + "(?:\\s*[\\]】)）]\\s*|" + SEP + ")\\S"
+            + "|(?:" + NAME + " whisper(?:s|ed)?(?: to (?:you|me))?|you whisper(?:ed)? to " + PERSON
+            + "|" + NAME + "\\s*(?:悄悄地?|偷偷地?)?(?:对你|對你)[说說]|你(?:悄悄地?)?[对對]" + NAME + "[说說])" + SEP + "\\S)");
+    private static final String CHANNEL = "(?:global|all|local|world|team|party|guild|staff|trade|shout|世界|全服|公会|公會|队伍|隊伍|组队|組隊|喊话|喊話|帮派|幫派)";
+    private static final Pattern CHANNEL_LINE = Pattern.compile("(?i)^(?:[\\[【(（](?:[gpta]|" + CHANNEL + ")"
+            + "[\\]】)）]|" + CHANNEL + "\\s*[>»┃|])\\s*(?:" + TAG + "){0,3}<?" + NAME + "(?:\\s*" + TAG + ")?" + SEP + "\\S");
+    private static final Pattern CHANNEL_COMMAND = Pattern.compile("(?i)^/(?:[a-z0-9_.-]+:)?"
+            + "(?:gchat|gc|pchat|pc|ac|tc|shout|teammsg|tm|say|me|(?:g|guild|p|party) +chat|(?:ch|channel|chat) +\\S+) +(.+)$");
+    private static final Pattern CHAT_GAP = Pattern.compile("(?:\\s*" + TAG + "){0,2}\\s*(?:[<>»›→➜➤❯┃|:：•◆✦-]++\\s*){1,3}|\\s+");
+    private static final Pattern COMMAND_PREFIX = Pattern.compile("(?i)(?:^|.*[\\s:：>»])(?:issued (?:a )?(?:server )?command|command|指令|命令)\\s*[:：]?$");
+
+    private ChatEcho() {}
+
+    public static String plain(String text) {
+        if (text == null) return "";
+        return (text.indexOf('§') < 0 && text.indexOf('&') < 0 ? text : COLOR.matcher(text).replaceAll("")).trim();
+    }
+
+    /** Strong envelopes also work when the event was cancelled or the command must not be retained. */
+    public static boolean isPrivateMessage(String line) {
+        String value = plain(line);
+        if (value.indexOf('/') >= 0 && PRIVATE_COMMAND.matcher(value).find()) return true;
+        return hasSeparator(value) && PRIVATE.matcher(value).find();
+    }
+
+    public static boolean isChannelMessage(String line) {
+        String value = plain(line);
+        return hasSeparator(value) && CHANNEL_LINE.matcher(value).find();
+    }
+
+    // Skip the envelope regexes on the common inventory/scoreboard path.
+    private static boolean hasSeparator(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            if (":：›>❯┃|→➜➤»➝]】)）".indexOf(value.charAt(i)) >= 0) return true;
+        }
+        return false;
+    }
+
+    /** Called for each unexpired record. A substring, a sender alone or a single matching JSON node is not proof. */
+    public static boolean matches(String line, String sender, String sent) {
+        String value = plain(line), body = plain(sent);
+        if (body.isEmpty() || value.isEmpty()) return false;
+        if (value.equals(body)) return true;
+        if (sender == null && body.charAt(0) == '/') {
+            if (value.length() == body.length() - 1 && body.endsWith(value)) return true;
+            // Do not mistake a help prompt ("Click /shop") for a player issuing a command.
+            if (value.endsWith(body)) {
+                String prefix = value.substring(0, value.length() - body.length()).trim();
+                if (!prefix.isEmpty() && (":：>»┃|]】".indexOf(prefix.charAt(prefix.length() - 1)) >= 0
+                        || COMMAND_PREFIX.matcher(prefix).matches())) return true;
+            }
+            Matcher channel = CHANNEL_COMMAND.matcher(body);
+            return channel.matches() && isChannelMessage(value) && value.endsWith(channel.group(1));
+        }
+        String name = plain(sender);
+        if (name.isEmpty()) return false;
+        if (senderEcho(value, name, body)) return true;
+        // Some channel plugins consume the leading switch instead of displaying it.
+        if (body.length() > 1 && "!#@".indexOf(body.charAt(0)) >= 0 && isChannelMessage(value)) {
+            String payload = body.substring(1).trim();
+            return !payload.isEmpty() && senderEcho(value, name, payload);
+        }
+        return false;
+    }
+
+    private static boolean senderEcho(String line, String sender, String body) {
+        if (!line.endsWith(body)) return false;
+        int end = line.length() - body.length();
+        // Ranks, arrows and separators may intervene, arbitrary prose may not.
+        for (int start = end - sender.length() - 1; start >= 0 && start >= end - sender.length() - 64; start--) {
+            if (!line.regionMatches(true, start, sender, 0, sender.length())) continue;
+            if (start > 0 && (Character.isLetterOrDigit(line.charAt(start - 1)) || line.charAt(start - 1) == '_')) continue;
+            if (CHAT_GAP.matcher(line).region(start + sender.length(), end).matches()) return true;
+        }
+        return false;
+    }
+}

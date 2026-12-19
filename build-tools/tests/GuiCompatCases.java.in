@@ -1,0 +1,135 @@
+package test;
+
+import cn.comicalpixel.cpi18n.Cpi18n;
+import cn.comicalpixel.cpi18n.gui.LanguageGui;
+import cn.comicalpixel.cpi18n.lang.LanguageManager;
+import cn.comicalpixel.cpi18n.lang.LocaleDefinition;
+import net.bai.cpi18n.compat.GuiCompat;
+import net.bai.cpi18n.gui.LanguagePaginationGui;
+import org.bukkit.*;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.*;
+import org.bukkit.inventory.*;
+import org.bukkit.plugin.*;
+import org.bukkit.scheduler.*;
+import java.util.*;
+
+/** Executed by gui_compat.py against isolated test doubles, never a Bukkit server. */
+public class GuiCompatCases {
+    static final String version = Bukkit.getBukkitVersion();
+    static final boolean shortTitle = version.startsWith("1.8.") || version.startsWith("1.12.") || version.startsWith("1.13.");
+    static final boolean flat = Material.getMaterial("GRAY_STAINED_GLASS_PANE") != null;
+    static final String click = version.startsWith("1.8.") ? "random.click" : "ui.button.click";
+    static final Queue<Runnable> tasks = new ArrayDeque<>();
+    static final Cpi18n plugin = new Cpi18n();
+    static final LanguageManager lm = plugin.getLanguageManager();
+    static final Viewer viewer = new Viewer();
+
+    static class Viewer implements Player {
+        Chest window; String sound; boolean online = true; final UUID id = UUID.randomUUID();
+        public boolean isOnline(){return online;} public UUID getUniqueId(){return id;}
+        public Location getLocation(){return new Location();}
+        public InventoryView openInventory(Inventory i){if(window!=null)window.viewers.clear(); window=(Chest)i; window.viewers.add(this); return null;}
+        public void playSound(Location l,String key,float volume,float pitch){sound=key;}
+    }
+    static void check(boolean yes, String msg){if(!yes)throw new AssertionError(version + ": " +msg);}
+    static void tick(){while(!tasks.isEmpty()) tasks.remove().run();}
+    static void data(int size){
+        lm.data.clear(); lm.selected="L0";
+        for(int n=0;n<size;n++) lm.data.add(new LocaleDefinition("L"+n,"locale"+n,"&fline1\r\nline2",Material.MAP,Collections.<String,String>emptyMap()));
+    }
+    static InventoryClickEvent slot(int i){return new InventoryClickEvent(viewer.window,viewer,i);}
+    static String pad(int n){char[] p=new char[n]; Arrays.fill(p,'a'); return new String(p);}
+    static void pane(ItemStack s){
+        check(s!=null && s.material.name().equals(flat ? "GRAY_STAINED_GLASS_PANE" : "STAINED_GLASS_PANE"), "filler material");
+        check(s.data==(flat?0:7) && "§3 ".equals(s.name), "filler damage/display");
+    }
+
+    // Exact multiples, empty lists, partial pages, over/under requests, filler off, rows after reload.
+    static void layouts(LanguagePaginationGui gui){
+        plugin.getConfig().filler=false;
+        for(int request : new int[]{-9,1,2,3,4,5,6,99}) {
+            plugin.getConfig().rows=request; int rows=Math.max(1,Math.min(6,request));
+            int capacity=Math.max(1,rows-1)*7;
+            for(int size:new int[]{0,1,capacity,capacity+1,2*capacity,2*capacity+1}) {
+                data(size); int pages=Math.max(1,(size+capacity-1)/capacity);
+                for(int input=-1;input<=pages;input++) {
+                    gui.open(viewer,input); Chest c=viewer.window; int page=Math.min(pages-1,Math.max(0,input));
+                    check(c.getSize()==9*rows && c.holder.getInventory()==c,"window size/holder");
+                    check(c.title.equals(pages==1?lm.title:lm.title+" §3("+(page+1)+"/"+pages+")"),"page count/clamp: "+c.title);
+                    int prev=(rows-1)*9, next=c.getSize()-1;
+                    int count=Math.min(capacity,size-page*capacity);
+                    int visible=(count+6)/7;
+                    int top=((pages==1?rows:Math.max(rows-1,1))-visible)/2;
+                    int checked=0;
+                    for(int slot=0;slot<c.getSize();slot++) {
+                        ItemStack item=c.items[slot];
+                        if(slot==prev && page>0 || slot==next && page+1<pages){
+                            check(item!=null && item.material==Material.ARROW,"missing navigation at "+slot); continue;
+                        }
+                        int row=slot/9-top, inRow=Math.min(7,count-row*7), firstCol=(9-inRow)/2;
+                        int col=slot%9, index=page*capacity+row*7+col-firstCol;
+                        if(row>=0 && row<visible && col>=firstCol && col<firstCol+inRow) {
+                            check(item!=null && item.material==(index==0?Material.ENCHANTED_BOOK:Material.MAP),"locale icon at "+slot);
+                            check(item.lore.get(0).endsWith("L"+index) && item.lore.contains("§fline1") && item.lore.contains("§fline2"),"locale order/lore");
+                            checked++;
+                        } else check(item==null,"unexpected item/arrow at "+slot);
+                    }
+                    check(checked==Math.min(capacity,size-page*capacity),"missing or unreachable locales");
+                }
+            }
+        }
+    }
+
+    static void actions(LanguagePaginationGui gui){
+        data(23); plugin.getConfig().rows=4; plugin.getConfig().filler=true; gui.open(viewer);
+        Chest original=viewer.window; pane(original.items[0]);
+        InventoryDragEvent drag=new InventoryDragEvent(original); gui.onDrag(drag); check(drag.cancelled,"drag not cancelled");
+        InventoryClickEvent foreign=new InventoryClickEvent(new Chest(null,9,"other"),viewer,1); gui.onClick(foreign);
+        check(!foreign.cancelled, "foreign window was cancelled");
+        for(int i:new int[]{-999,-1,0,31,36,99}) {InventoryClickEvent e=slot(i); gui.onClick(e); check(e.cancelled,"owned view not cancelled");}
+        check(tasks.isEmpty() && lm.sets==0,"bottom/outside/absent navigation did something");
+        plugin.getFeatureManager().locked=true; gui.onClick(slot(1)); gui.onClick(slot(35));
+        check(tasks.isEmpty() && lm.sets==0,"lock bypass"); plugin.getFeatureManager().locked=false;
+        gui.onClick(slot(35)); check(viewer.window==original && lm.sets==0 && click.equals(viewer.sound),"nav changed locale or opened inside event");
+        tick(); check(viewer.window.title.endsWith("(2/2)") && viewer.window.items[27].material==Material.ARROW,"did not advance");
+        gui.onClick(slot(27)); tick(); check(viewer.window.title.endsWith("(1/2)"),"did not go back");
+        gui.onClick(slot(35)); viewer.openInventory(new Chest(null,9,"other")); tick();
+        check(viewer.window.title.equals("other"),"old task reopened closed window");
+        gui.open(viewer,1); gui.onClick(slot(13)); tick();
+        check(lm.selected.equals("L22") && lm.sets==1 && lm.sends==1 && viewer.window.title.endsWith("(2/2)"),"default selection/refresh");
+        String[] selected={null}; LanguagePaginationGui custom=new LanguagePaginationGui(plugin,lm,1,(p,code)->selected[0]=code);
+        custom.open(viewer,1); InventoryClickEvent e=slot(2); gui.onClick(e); check(!e.cancelled,"different GUI instance consumed click"); custom.onClick(e);
+        check(e.cancelled && "L8".equals(selected[0]) && lm.sets==1 && tasks.isEmpty(),"explicit layout/custom callback");
+        plugin.getConfig().rows=null; gui.open(viewer); check(viewer.window.getSize()==36,"missing config fallback");
+    }
+
+    static void flatMenuAndTitles(){
+        String suffix=" §3(12/19)"; int budget=32-suffix.length(); String prefix=pad(budget-1);
+        String base=prefix+"🌍long"; String full=GuiCompat.pageTitle(base,12,19);
+        check(full.equals((shortTitle ? prefix:base)+suffix),"split surrogate/lost suffix");
+        base=prefix+"§blong"; check(GuiCompat.pageTitle(base,12,19).equals((shortTitle ? prefix:base)+suffix),"split colour code");
+        check(GuiCompat.localeIcon(null,false).material==Material.BOOK && GuiCompat.localeIcon(Material.AIR,false).material==Material.BOOK,"icon fallback");
+        LanguageGui gui=new LanguageGui(plugin); plugin.getConfig().rows=1; plugin.getConfig().filler=true; data(2);
+        lm.title=pad(31)+"§blong"; gui.open(viewer); Chest c=viewer.window;
+        check(c.title.equals(shortTitle?pad(31):lm.title),"legacy GUI title");
+        pane(c.items[0]); check(c.items[3].material==Material.ENCHANTED_BOOK && c.items[4].material==Material.MAP,"centering");
+        InventoryDragEvent drag=new InventoryDragEvent(c); gui.onInventoryDrag(drag); check(drag.cancelled,"legacy drag");
+        InventoryClickEvent bottom=slot(9); gui.onInventoryClick(bottom); check(bottom.cancelled && tasks.isEmpty(),"legacy bottom click");
+        gui.onInventoryClick(slot(4)); tick();
+        check(lm.selected.equals("L1") && viewer.window.items[4].material==Material.ENCHANTED_BOOK,"legacy selection");
+        check(viewer.sound.equals(version.startsWith("1.8.")?"note.pling":version.startsWith("1.12.")?"block.note.pling":"block.note_block.pling"),"legacy selection sound");
+        plugin.getConfig().rows=123; data(60); gui.open(viewer);
+        check(viewer.window.getSize()==54 && viewer.window.items[52].material==Material.MAP,"legacy capacity overflow");
+    }
+
+    public static void main(String[] args){
+        plugin.server=new Server(){
+            public PluginManager getPluginManager(){return (l,p)->{};}
+            public BukkitScheduler getScheduler(){return (p,run)->{tasks.add(run);return null;};}
+        };
+        LanguagePaginationGui gui=new LanguagePaginationGui(plugin);
+        layouts(gui); actions(gui); flatMenuAndTitles();
+        System.out.println("PASS: GUI events/layout/material/sound/title; API fixture "+version);
+    }
+}

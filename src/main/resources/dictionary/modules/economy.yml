@@ -1,0 +1,64 @@
+# 经济 · 账户、转账与明细
+"economy": {en: "Economy", zh_cn: "经济系统", zh_tw: "經濟系統"}
+"account balance": {en: "Account Balance", zh_cn: "账户余额", zh_tw: "帳戶餘額"}
+"bank balance": {en: "Bank Balance", zh_cn: "银行余额", zh_tw: "銀行餘額"}
+"available balance": {en: "Available Balance", zh_cn: "可用余额", zh_tw: "可用餘額"}
+"current balance": {en: "Current Balance", zh_cn: "当前余额", zh_tw: "目前餘額"}
+"balance top": {en: "Balance Top", zh_cn: "财富排行榜", zh_tw: "財富排行榜"}
+"baltop": {en: "Baltop", zh_cn: "富豪榜", zh_tw: "富豪榜"}
+"bank account": {en: "Bank Account", zh_cn: "银行账户", zh_tw: "銀行帳戶"}
+"deposit all": {en: "Deposit All", zh_cn: "全部存入", zh_tw: "全部存入"}
+"withdraw all": {en: "Withdraw All", zh_cn: "全部取出", zh_tw: "全部取出"}
+"interest rate": {en: "Interest Rate", zh_cn: "利率", zh_tw: "利率"}
+"daily interest": {en: "Daily Interest", zh_cn: "每日利息", zh_tw: "每日利息"}
+"transfer funds": {en: "Transfer Funds", zh_cn: "转账", zh_tw: "轉帳"}
+"payment sent": {en: "Payment Sent", zh_cn: "已付款", zh_tw: "已付款"}
+"payment received": {en: "Payment Received", zh_cn: "已收到付款", zh_tw: "已收到款項"}
+"payment failed": {en: "Payment Failed", zh_cn: "付款失败", zh_tw: "付款失敗"}
+"you paid": {en: "You paid", zh_cn: "你支付了", zh_tw: "你支付了"}
+"insufficient funds": {en: "Insufficient Funds", zh_cn: "余额不足", zh_tw: "餘額不足"}
+"invalid amount": {en: "Invalid Amount", zh_cn: "金额无效", zh_tw: "金額無效"}
+"minimum amount": {en: "Minimum Amount", zh_cn: "最低金额", zh_tw: "最低金額"}
+"maximum amount": {en: "Maximum Amount", zh_cn: "最高金额", zh_tw: "最高金額"}
+"transaction fee": {en: "Transaction Fee", zh_cn: "交易手续费", zh_tw: "交易手續費"}
+"transaction history": {en: "Transaction History", zh_cn: "交易记录", zh_tw: "交易紀錄"}
+"transaction successful": {en: "Transaction Successful", zh_cn: "交易成功", zh_tw: "交易成功"}
+"transaction failed": {en: "Transaction Failed", zh_cn: "交易失败", zh_tw: "交易失敗"}
+
+# 商店与市场
+"server shop": {en: "Server Shop", zh_cn: "系统商店", zh_tw: "系統商店"}
+"player shop": {en: "Player Shop", zh_cn: "玩家商店", zh_tw: "玩家商店"}
+"chest shop": {en: "Chest Shop", zh_cn: "箱子商店", zh_tw: "箱子商店"}
+"buy price": {en: "Buy Price", zh_cn: "购买价格", zh_tw: "購買價格"}
+"sell price": {en: "Sell Price", zh_cn: "出售价格", zh_tw: "出售價格"}
+"price per item": {en: "Price Per Item", zh_cn: "单价", zh_tw: "單價"}
+"total price": {en: "Total Price", zh_cn: "总价", zh_tw: "總價"}
+"confirm purchase": {en: "Confirm Purchase", zh_cn: "确认购买", zh_tw: "確認購買"}
+"confirm sale": {en: "Confirm Sale", zh_cn: "确认出售", zh_tw: "確認出售"}
+"sell hand": {en: "Sell Hand", zh_cn: "出售手中物品", zh_tw: "出售手中物品"}
+"sell all": {en: "Sell All", zh_cn: "全部出售", zh_tw: "全部出售"}
+"out of stock": {en: "Out of Stock", zh_cn: "已售罄", zh_tw: "已售罄"}
+"in stock": {en: "In Stock", zh_cn: "有库存", zh_tw: "有庫存"}
+"buy order": {en: "Buy Order", zh_cn: "收购订单", zh_tw: "收購訂單"}
+"sell order": {en: "Sell Order", zh_cn: "出售订单", zh_tw: "出售訂單"}
+"exchange rate": {en: "Exchange Rate", zh_cn: "汇率", zh_tw: "匯率"}
+"sales tax": {en: "Sales Tax", zh_cn: "销售税", zh_tw: "銷售稅"}
+
+# 拍卖
+"auction house": {en: "Auction House", zh_cn: "拍卖行", zh_tw: "拍賣場"}
+"your auctions": {en: "Your Auctions", zh_cn: "你的拍卖", zh_tw: "你的拍賣"}
+"create auction": {en: "Create Auction", zh_cn: "发起拍卖", zh_tw: "發起拍賣"}
+"auction duration": {en: "Auction Duration", zh_cn: "拍卖时长", zh_tw: "拍賣時長"}
+"listing fee": {en: "Listing Fee", zh_cn: "上架费", zh_tw: "上架費"}
+"starting bid": {en: "Starting Bid", zh_cn: "起拍价", zh_tw: "起標價"}
+"current bid": {en: "Current Bid", zh_cn: "当前出价", zh_tw: "目前出價"}
+"highest bidder": {en: "Highest Bidder", zh_cn: "最高出价者", zh_tw: "最高出價者"}
+"place bid": {en: "Place Bid", zh_cn: "出价", zh_tw: "出價"}
+"bid amount": {en: "Bid Amount", zh_cn: "出价金额", zh_tw: "出價金額"}
+"you have been outbid": {en: "You have been outbid", zh_cn: "有人出价超过了你", zh_tw: "有人出價超過了你"}
+"buy it now": {en: "Buy It Now", zh_cn: "一口价购买", zh_tw: "直接購買"}
+"buyout price": {en: "Buyout Price", zh_cn: "一口价", zh_tw: "直購價"}
+"auction ended": {en: "Auction Ended", zh_cn: "拍卖已结束", zh_tw: "拍賣已結束"}
+"expired auctions": {en: "Expired Auctions", zh_cn: "已过期的拍卖", zh_tw: "已到期的拍賣"}
+"claim items": {en: "Claim Items", zh_cn: "领取物品", zh_tw: "領取物品"}
+"claim proceeds": {en: "Claim Proceeds", zh_cn: "领取拍卖收益", zh_tw: "領取拍賣收益"}

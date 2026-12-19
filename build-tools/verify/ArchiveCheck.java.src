@@ -1,0 +1,405 @@
+package releaseverify;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringReader;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.jar.Attributes;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.jar.Manifest;
+import java.util.zip.CRC32;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.PluginDescriptionFile;
+import org.objectweb.asm.ClassReader;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+
+/** Read-only checks on entries of the final release jar, never on the verifier class path. */
+public final class ArchiveCheck {
+    private static final String CORE = "cn/comicalpixel/cpi18n/";
+    private static final String EXT = "net/bai/cpi18n/";
+    private static final String GSON = CORE + "libs/gson/";
+    private static final String UNSHADED = "com/google/gson/";
+    private static final String MAIN = "cn.comicalpixel.cpi18n.Cpi18n";
+    private static final String DRIVER = "com.mysql.cj.jdbc.Driver";
+    private static final String SPI = "META-INF/services/java.sql.Driver";
+    private static final String TERMS = "dictionary/terms.yml";
+    private static final String TRADITIONAL = "dictionary/zh_tw.yml";
+    private static final List<String> LOCALES = Arrays.asList("en_us", "zh_cn", "zh_tw");
+    private static final List<String> SOFT_DEPEND = Arrays.asList("packetevents", "PlaceholderAPI");
+    private static final List<String> LANG_ALIASES = Collections.singletonList("language");
+    private static final Set<String> COMMANDS = new HashSet<String>(Arrays.asList("lang", "cpi18n"));
+
+    private ArchiveCheck() { }
+
+    public static void check(JarFile jar) throws Exception {
+        Set<String> names = new HashSet<String>();
+        // Reject ambiguous names before getInputStream/getJarEntry can choose one of two entries.
+        for (Enumeration<JarEntry> it = jar.entries(); it.hasMoreElements();) {
+            JarEntry entry = it.nextElement();
+            String name = entry.getName();
+            require(names.add(name), "duplicate ZIP entry: " + name);
+            checkName(name);
+            require(!entry.isDirectory() || entry.getSize() == 0, name + ": directory entry carries data");
+        }
+        boolean businessUsesPrivateGson = false;
+        for (Enumeration<JarEntry> it = jar.entries(); it.hasMoreElements();) {
+            JarEntry entry = it.nextElement();
+            if (entry.isDirectory()) continue;
+            String name = entry.getName();
+            byte[] bytes = readBytes(jar, entry);
+            require(!isZip(bytes), name + ": embedded ZIP/JAR content");
+            if (name.endsWith(".class")) {
+                businessUsesPrivateGson |= checkClass(name, bytes);
+            }
+        }
+        checkManifest(jar);
+        for (String file : Arrays.asList(MAIN.replace('.', '/') + ".class", EXT + "FeatureManager.class",
+                EXT + "translate/ContextTerms.class", EXT + "translate/GameTemplates.class", EXT + "translate/UiSamples.class",
+                EXT + "translate/ServerProfile.class", EXT + "translate/ChatEcho.class", EXT + "command/AdminPanel.class",
+                EXT + "command/TermDiagnostics.class", EXT + "packet/DisplayState.class", EXT + "packet/WindowState.class",
+                EXT + "translate/TranslationQueue.class", EXT + "compat/LoreLayout.class", EXT + "command/MissingCommand.class",
+                GSON + "Gson.class", GSON + "GsonBuilder.class", GSON + "Gson$FutureTypeAdapter.class",
+                GSON + "JsonParser.class", GSON + "reflect/TypeToken.class", GSON + "stream/JsonReader.class",
+                GSON + "internal/bind/ReflectiveTypeAdapterFactory.class", GSON + "annotations/SerializedName.class",
+                "com/mysql/cj/jdbc/NonRegisteringDriver.class", "com/mysql/cj/LocalizedErrorMessages.properties")) {
+            require(names.contains(file), "missing release entry: " + file);
+        }
+        require(businessUsesPrivateGson, "no business class references the packaged private Gson types");
+        checkDriver(jar, names);
+
+        String pluginText = text(jar, "plugin.yml");
+        checkPlugin(pluginText, parseYaml(pluginText, "plugin.yml"));
+        checkConfig(yaml(jar, "config.yml"));
+        for (String code : LOCALES) {
+            String file = "lang/" + code + ".yml";
+            checkLocale(yaml(jar, file), file, code);
+        }
+        checkDictionaries(yaml(jar, TERMS), yaml(jar, TRADITIONAL));
+        int moduleRows = 0;
+        for (String name : Arrays.asList("prison", "bedwars", "skywars", "economy", "pvp", "enchantments")) {
+            String path = "dictionary/modules/" + name + ".yml";
+            YamlConfiguration module = yaml(jar, path);
+            for (String key : module.getKeys(false)) {
+                for (String locale : Arrays.asList("en", "zh_cn", "zh_tw")) string(module, key + "." + locale, path);
+                moduleRows++;
+            }
+        }
+        expect("optional dictionary module rows", 629, moduleRows);
+    }
+
+    private static void checkName(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        String path = "/" + name + "/";
+        require(!name.isEmpty() && !name.startsWith("/") && name.indexOf('\\') < 0 && name.indexOf(':') < 0
+                        && !name.contains("//") && !path.contains("/../") && !path.contains("/./"),
+                "non-canonical ZIP entry: " + name);
+        require(!name.startsWith("net/bai/") || name.equals("net/bai/") || name.startsWith(EXT),
+                "unexpected extension package: " + name);
+        require(!lower.endsWith(".jar"), "embedded jar: " + name);
+        require(!lower.equals("meta-inf/versions") && !lower.startsWith("meta-inf/versions/"),
+                "Java 8 archive must not contain versioned entries: " + name);
+        require(!lower.equals("module-info.class") && !lower.endsWith("/module-info.class"),
+                "module descriptor in Java 8 archive: " + name);
+        require(!lower.endsWith(".class") || name.endsWith(".class"), "non-canonical class suffix: " + name);
+        require(!JarFile.MANIFEST_NAME.equalsIgnoreCase(name) || JarFile.MANIFEST_NAME.equals(name),
+                "ambiguous manifest name: " + name);
+    }
+
+    private static boolean isZip(byte[] bytes) {
+        return bytes.length >= 4 && bytes[0] == 'P' && bytes[1] == 'K'
+                && ((bytes[2] == 3 && bytes[3] == 4) || (bytes[2] == 5 && bytes[3] == 6)
+                    || (bytes[2] == 7 && bytes[3] == 8));
+    }
+
+    private static void checkManifest(JarFile jar) throws IOException {
+        Manifest manifest;
+        try {
+            manifest = jar.getManifest();
+        } catch (IOException bad) {
+            throw new IOException(JarFile.MANIFEST_NAME + ": invalid manifest", bad);
+        }
+        if (manifest == null) return; // Shade intentionally removes upstream manifests.
+        checkAttributes(manifest.getMainAttributes(), "main section");
+        for (Map.Entry<String, Attributes> section : manifest.getEntries().entrySet()) {
+            checkAttributes(section.getValue(), section.getKey());
+        }
+    }
+
+    private static void checkAttributes(Attributes attrs, String section) {
+        for (String key : Arrays.asList("Class-Path", "Multi-Release", "Automatic-Module-Name")) {
+            require(attrs.getValue(key) == null, JarFile.MANIFEST_NAME + " [" + section + "]: unexpected " + key);
+        }
+    }
+
+    // Return true only for a business class actually linked to a relocated Gson class constant.
+    private static boolean checkClass(String name, byte[] bytes) {
+        boolean business = name.startsWith(EXT) || (name.startsWith(CORE) && !name.startsWith(CORE + "libs/"));
+        require(business || name.startsWith(GSON) || name.startsWith("com/mysql/"),
+                name + ": unexpected class package (provided APIs and original Gson must not be bundled)");
+        require(bytes.length >= 10 && bytes[0] == (byte) 0xca && bytes[1] == (byte) 0xfe
+                        && bytes[2] == (byte) 0xba && bytes[3] == (byte) 0xbe,
+                name + ": missing class file header");
+        int major = ((bytes[6] & 255) << 8) | (bytes[7] & 255);
+        int minor = ((bytes[4] & 255) << 8) | (bytes[5] & 255);
+        require(major >= 45 && major <= 52 && (major == 45 ? minor <= 3 : minor == 0)
+                        && (!business || major == 52),
+                name + ": class file version " + major + "." + minor + "; expected "
+                        + (business ? "52.0 for business code" : "Java 8-compatible library bytecode"));
+        try {
+            ClassReader c = new ClassReader(bytes);
+            require(name.equals(c.getClassName() + ".class"), name + ": class declares " + c.getClassName());
+            if (name.equals(MAIN.replace('.', '/') + ".class")) {
+                expect("Bukkit entry base", "org/bukkit/plugin/java/JavaPlugin", c.getSuperName());
+            }
+            boolean usesPrivate = false;
+            char[] buf = new char[c.getMaxStringLength()];
+            for (int i = 1; i < c.getItemCount(); i++) {
+                int item = c.getItem(i);
+                if (item == 0) continue; // second slot of a long/double
+                int tag = c.readByte(item - 1);
+                if (tag == 7) { // CONSTANT_Class: owners, supertypes, instructions, stack maps, etc.
+                    String type = c.readUTF8(item, buf);
+                    require(!type.startsWith(UNSHADED) && !type.contains("L" + UNSHADED),
+                            name + ": unrelocated Gson class reference: " + type);
+                    if (type.startsWith(GSON)) usesPrivate = true;
+                } else if (tag == 1) {
+                    // Field/method/annotation descriptors and generic signatures need not have a Class entry.
+                    // Their JVM type syntax is ASCII even though the rest of a CONSTANT_Utf8 is modified UTF-8.
+                    String s = new String(bytes, item + 2, c.readUnsignedShort(item), StandardCharsets.ISO_8859_1);
+                    if (s.startsWith("(") || s.startsWith("L") || s.startsWith("[") || s.startsWith("<")) {
+                        require(!s.contains("L" + UNSHADED), name + ": unrelocated Gson descriptor/signature: " + s);
+                    }
+                }
+            }
+            return business && usesPrivate;
+        } catch (IndexOutOfBoundsException | IllegalArgumentException malformed) {
+            throw new IllegalStateException(name + ": malformed class file", malformed);
+        }
+    }
+
+    private static void checkDriver(JarFile jar, Set<String> names) throws IOException {
+        List<String> providers = new ArrayList<String>();
+        for (String line : text(jar, SPI).split("\\r\\n|\\r|\\n")) {
+            int comment = line.indexOf('#');
+            String provider = (comment < 0 ? line : line.substring(0, comment)).trim();
+            if (!provider.isEmpty()) providers.add(provider);
+        }
+        expect(SPI, Collections.singletonList(DRIVER), providers);
+        String implementation = DRIVER.replace('.', '/') + ".class";
+        require(names.contains(implementation), SPI + ": provider has no matching jar entry: " + implementation);
+    }
+
+    private static byte[] readBytes(JarFile jar, JarEntry entry) throws IOException {
+        long size = entry.getSize();
+        // Fail on an unreasonable declared/expanded size rather than trusting a ZIP header for allocation.
+        require(size > 0 && size <= 16L * 1024 * 1024, entry.getName() + ": empty or oversized entry (" + size + ")");
+        CRC32 crc = new CRC32();
+        try (InputStream in = jar.getInputStream(entry)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] block = new byte[8192];
+            int n;
+            while ((n = in.read(block)) != -1) {
+                require((long) out.size() + n <= size, entry.getName() + ": data exceeds declared size");
+                out.write(block, 0, n);
+                crc.update(block, 0, n);
+            }
+            require(out.size() == size && crc.getValue() == entry.getCrc(), entry.getName() + ": size/CRC mismatch");
+            return out.toByteArray();
+        } catch (IOException bad) {
+            throw new IOException(entry.getName() + ": cannot read jar entry", bad);
+        }
+    }
+
+    private static String text(JarFile jar, String path) throws IOException {
+        JarEntry entry = jar.getJarEntry(path);
+        require(entry != null && !entry.isDirectory(), "missing release resource: " + path);
+        try {
+            // CharsetDecoder's default malformed/unmappable actions are REPORT, unlike new String(bytes, UTF_8).
+            String s = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(readBytes(jar, entry))).toString();
+            require(!s.trim().isEmpty(), path + ": empty UTF-8 resource");
+            return s;
+        } catch (CharacterCodingException bad) {
+            throw new IOException(path + ": invalid UTF-8", bad);
+        }
+    }
+
+    private static YamlConfiguration yaml(JarFile jar, String path) throws IOException {
+        return parseYaml(text(jar, path), path);
+    }
+
+    private static YamlConfiguration parseYaml(String text, String path) {
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            // The static loadConfiguration helpers log and return an empty configuration on failure in 1.8.
+            yaml.loadFromString(text);
+        } catch (Exception bad) {
+            throw new IllegalStateException(path + ": rejected by Bukkit 1.8 YamlConfiguration", bad);
+        }
+        require(!yaml.getKeys(false).isEmpty(), path + ": empty YAML mapping");
+        return yaml;
+    }
+
+    private static void checkPlugin(String text, YamlConfiguration y) {
+        String path = "plugin.yml";
+        expect(path + ":name", "cpi18n", y.get("name"));
+        expect(path + ":version", "1.5.1", y.get("version"));
+        expect(path + ":author", "SmallGodGold", y.get("author"));
+        expect(path + ":maintainer", "XueBaiXD", y.get("maintainer"));
+        expect(path + ":main", MAIN, y.get("main"));
+        expect(path + ":api-version (string)", "1.13", y.get("api-version"));
+        expect(path + ":softdepend", SOFT_DEPEND, y.get("softdepend"));
+        require(y.isConfigurationSection("commands"), path + ": missing commands mapping");
+        expect(path + ":commands", COMMANDS, y.getConfigurationSection("commands").getKeys(false));
+        expect(path + ":commands.lang.aliases", LANG_ALIASES, y.get("commands.lang.aliases"));
+        for (String command : COMMANDS) {
+            string(y, "commands." + command + ".description", path);
+            string(y, "commands." + command + ".usage", path);
+        }
+        expect(path + ":permissions.cpi18n.use.default", Boolean.TRUE, y.get("permissions.cpi18n.use.default"));
+        for (String permission : Arrays.asList("admin", "reload", "test", "trace", "stats", "missing", "missing.edit", "terms.edit", "cache.clear")) {
+            String key = "permissions.cpi18n." + permission + ".default";
+            expect(path + ":" + key, "op", y.get(key));
+        }
+
+        // Bukkit drops null-valued map keys. Do not let e.g. 'libraries:' masquerade as an absent key.
+        Map<?, ?> raw = (Map<?, ?>) new Yaml(new SafeConstructor()).load(text);
+        require(!raw.containsKey("depend") && !raw.containsKey("libraries"), path + ": depend/libraries must be absent");
+        require(raw.get("commands") instanceof Map, path + ": commands must be a top-level mapping");
+        Object admin = ((Map<?, ?>) raw.get("commands")).get("cpi18n");
+        require(admin instanceof Map, path + ": commands.cpi18n is not a mapping");
+        Map<?, ?> adminMap = (Map<?, ?>) admin;
+        require(!adminMap.containsKey("aliases") || Collections.emptyList().equals(adminMap.get("aliases")),
+                path + ": commands.cpi18n must have no aliases; found " + adminMap.get("aliases"));
+
+        PluginDescriptionFile d;
+        try {
+            d = new PluginDescriptionFile(new StringReader(text));
+        } catch (Exception bad) {
+            throw new IllegalStateException(path + ": rejected by Bukkit 1.8 PluginDescriptionFile", bad);
+        }
+        String parsed = path + " via PluginDescriptionFile:";
+        expect(parsed + "name", y.get("name"), d.getName());
+        expect(parsed + "version", y.get("version"), d.getVersion());
+        expect(parsed + "main", y.get("main"), d.getMain());
+        require(d.getAuthors().contains("SmallGodGold"), "Original author missing from plugin descriptor");
+        expect(parsed + "softdepend", y.get("softdepend"), d.getSoftDepend());
+        expect(parsed + "depend", Collections.emptyList(), d.getDepend());
+        expect(parsed + "commands", COMMANDS, d.getCommands().keySet());
+        for (String command : COMMANDS) {
+            expect(parsed + command, y.getConfigurationSection("commands." + command).getValues(false),
+                    d.getCommands().get(command));
+        }
+    }
+
+    private static void checkConfig(YamlConfiguration y) {
+        String path = "config.yml";
+        expect(path + ":languages", LOCALES, y.get("languages"));
+        expect(path + ":modules", Collections.emptyList(), y.get("translation.dictionary.modules"));
+        expect(path + ":remote budget", 120, y.get("translation.remote.max-requests-per-minute"));
+        expect(path + ":prewarm", Collections.emptyList(), y.get("translation.remote.prewarm"));
+        expect(path + ":cache ttl", 30, y.get("storage.cache-days"));
+        expect(path + ":server profile", "general", y.get("translation.server-profile"));
+        expect(path + ":scoreboard layout", "balanced", y.get("packets.scoreboard.layout"));
+        expect(path + ":protected chat", Collections.emptyList(), y.get("translation.protected-chat-prefixes"));
+        expect(path + ":templates", 170, y.getMapList("translation.templates").size());
+        expect(path + ":no database password", "", y.get("storage.mysql.password"));
+        expect(path + ":no remote key", "", y.get("translation.remote.api-key"));
+        for (String view : Arrays.asList("tab", "bossbar", "entity-name")) {
+            require(y.getBoolean("packets." + view), path + ": missing display " + view);
+        }
+        require(y.isConfigurationSection("translation.context-terms"), path + ": missing context terms");
+        expect(path + ":UI collection", Boolean.FALSE, y.get("translation.missing.enabled"));
+        expect(path + ":UI warmup", Boolean.FALSE, y.get("translation.auto-prewarm.enabled"));
+        expect(path + ":queue expiry", 5000, y.get("translation.remote.max-queue-ms"));
+        expect(path + ":actionbar expiry", 1200, y.get("translation.overlay-expiration.actionbar-ms"));
+        require(y.getBoolean("packets.items.multiline-lore") && y.getBoolean("packets.scoreboard.auto-short"), path + ": UI layout");
+        require(y.getBoolean("packets.items.refresh-after-translation"), path + ": item refresh");
+        require(y.isConfigurationSection("packets.scoreboard.short-terms"), path + ": missing short labels");
+        expect(path + ":translation.remote.chat-delivery", "immediate", y.get("translation.remote.chat-delivery"));
+        expect(path + ":messages.prefix", "&3[&bcpi18n&3] &f", y.get("messages.prefix"));
+        require(LOCALES.contains(string(y, "default-locale", path)), path + ": default-locale not enabled");
+        require(LOCALES.contains(string(y, "source-locale", path)), path + ": source-locale not enabled");
+        expect(path + ":translation.dictionary.file", TERMS, y.get("translation.dictionary.file"));
+        expect(path + ":translation.dictionary.zh-tw-map", TRADITIONAL, y.get("translation.dictionary.zh-tw-map"));
+        require(Arrays.asList("dictionary", "hybrid").contains(string(y, "translation.provider", path)),
+                path + ": unsupported translation.provider");
+        require(Arrays.asList("memory", "mysql").contains(string(y, "storage.type", path)), path + ": unsupported storage.type");
+        require(y.isInt("gui.rows") && y.getInt("gui.rows") >= 1 && y.getInt("gui.rows") <= 6,
+                path + ": gui.rows must be an integer from 1 to 6");
+        require(y.isBoolean("translation.enabled") && y.isBoolean("packets.enabled"),
+                path + ": translation.enabled and packets.enabled must be booleans");
+    }
+
+    private static void checkLocale(YamlConfiguration y, String path, String code) {
+        expect(path + ":code", code, y.get("code"));
+        for (String key : Arrays.asList("display-name", "description", "icon", "messages.gui.title", "messages.gui.click",
+                "messages.gui.name", "messages.gui.selected-name", "messages.gui.code", "messages.command.terms.applied",
+                "messages.command.terms.inactive", "messages.command.terms.saved", "messages.gui.selected", "messages.command.set", "messages.command.invalid", "messages.command.available",
+                "messages.command.player-only", "messages.command.no-permission", "messages.command.reloaded",
+                "messages.command.reload-failed", "messages.command.usage", "messages.gui.next.name", "messages.gui.previous.name",
+                "messages.command.status.yes", "messages.command.status.no", "messages.command.reload-cache-warning",
+                "messages.command.help.entries.terms-reload", "messages.command.help.entries.terms-remove",
+                "messages.command.help.entries.cache-remove", "messages.command.stats", "messages.command.preview.result",
+                "messages.command.admin.title", "messages.command.terms.audit.validate", "messages.command.stats-timing",
+                "messages.command.stats-extra", "messages.command.preview.context-result", "messages.command.missing.template",
+                "messages.command.missing.title", "messages.command.missing.row", "messages.command.help.entries.missing-add",
+                "messages.command.preview.details", "messages.command.preview.reason.player", "messages.command.preview.redacted",
+                "messages.command.help.entries.terms-add", "messages.command.help.next", "messages.command.protect.denied")) {
+            string(y, key, path);
+        }
+    }
+
+    private static void checkDictionaries(YamlConfiguration terms, YamlConfiguration traditional) {
+        // Sample entries spanning both ends of the bundled glossary; no English/Chinese wording hashes.
+        for (String key : Arrays.asList("welcome", "server", "you defeated")) {
+            string(terms, key + ".en", TERMS);
+            string(terms, key + ".zh_cn", TERMS);
+        }
+        expect("distinct bundled terms", 1516, terms.getKeys(false).size());
+        for (String word : Arrays.asList("true", "false", "yes", "no", "on", "off")) {
+            expect("English " + word, word, string(terms, word + ".en", TERMS).toLowerCase(Locale.ROOT));
+        }
+        expect("on", "开启", string(terms, "on.zh_cn", TERMS));
+        expect("paper", "纸", string(terms, "paper.zh_cn", TERMS));
+        for (String key : terms.getKeys(false)) {
+            require(terms.isConfigurationSection(key), TERMS + ": expected a term mapping at " + key);
+            string(terms, key + ".zh_cn", TERMS);
+            string(terms, key + ".en", TERMS);
+        }
+        for (String key : traditional.getKeys(false)) {
+            require(!key.trim().isEmpty(), TRADITIONAL + ": empty source text");
+            string(traditional, key, TRADITIONAL);
+        }
+        expect(TRADITIONAL + ":服务器", "伺服器", traditional.get("服务器"));
+        expect(TRADITIONAL + ":语", "語", traditional.get("语"));
+    }
+
+    private static String string(ConfigurationSection section, String key, String path) {
+        Object value = section.get(key);
+        require(value instanceof String && !((String) value).trim().isEmpty(), path + ": missing or blank string at " + key);
+        return (String) value;
+    }
+
+    private static void expect(String where, Object expected, Object actual) {
+        require(expected.equals(actual), where + ": expected " + expected + ", found " + actual);
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException("ArchiveCheck: " + message);
+    }
+}

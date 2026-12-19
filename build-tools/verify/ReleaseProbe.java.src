@@ -1,0 +1,265 @@
+package releaseverify;
+
+import java.io.File;
+import java.io.FileDescriptor;
+import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.lang.reflect.*;
+import java.net.InetAddress;
+import java.net.URL;
+import java.security.Permission;
+import java.sql.Driver;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import org.bukkit.event.EventHandler;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.tree.*;
+
+/** Process entry point. Never run this on a project's compile classpath. */
+public final class ReleaseProbe {
+    static final String APP = "cn.comicalpixel.cpi18n.";
+    static final String EXTRA = "net.bai.cpi18n.";
+    static final String MAIN = APP + "Cpi18n";
+    static final String EXPANSION = EXTRA + "papi.Cpi18nPlaceholder";
+    static final String REGISTRATION = EXTRA + "papi.PapiRegistration";
+    static final String BASE = "me.clip.placeholderapi.expansion.PlaceholderExpansion";
+    static final String PE = "com.github.retrooper.packetevents.";
+    static final String IMPL = APP + "protocol.PacketEventsTranslator";
+    static final String FACTORY = EXTRA + "integration.PacketEventsBinding";
+    static final String ADVENTURE = "net.kyori.adventure.text.Component";
+    private static final ClassLoader LOADER = ReleaseProbe.class.getClassLoader();
+
+    static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+    static Class<?> load(String name) throws ClassNotFoundException {
+        return Class.forName(name, false, LOADER);
+    }
+    static void origin(Class<?> cls, File file) throws Exception {
+        URL origin = cls.getProtectionDomain().getCodeSource().getLocation();
+        require("file".equals(origin.getProtocol()) && new File(origin.toURI()).getCanonicalFile().equals(file),
+                cls.getName() + " came from " + origin + ", not " + file);
+    }
+    static void absent(String name) throws Exception {
+        require(LOADER.getResource(name.replace('.', '/') + ".class") == null, "Classpath contamination: " + name);
+        try { load(name); } catch (ClassNotFoundException expected) { return; }
+        throw new AssertionError("Unexpected class: " + name);
+    }
+    private static Set<String> business(JarFile jar) {
+        Set<String> names = new TreeSet<>();
+        Enumeration<JarEntry> entries = jar.entries();
+        while (entries.hasMoreElements()) {
+            String path = entries.nextElement().getName();
+            if (!path.endsWith(".class")) continue;
+            String name = path.substring(0, path.length() - 6).replace('/', '.');
+            if ((name.startsWith(APP) && !name.startsWith(APP + "libs.")) || name.startsWith(EXTRA)) names.add(name);
+        }
+        for (String required : Arrays.asList(MAIN, APP + "command.LangCommand", APP + "gui.LanguageGui",
+                APP + "lang.LanguageManager", APP + "protocol.PacketTranslator", EXTRA + "papi.PlaceholderHook",
+                EXTRA + "command.FeatureCommandRouter", EXTRA + "gui.LanguagePaginationGui", EXPANSION, REGISTRATION, IMPL, FACTORY)) {
+            require(names.contains(required), "Missing business class: " + required);
+        }
+        return names;
+    }
+    // This is an allowlist of isolated IMPLEMENTATIONS, not a blacklist of packages like protocol/papi.
+    // Any new class, including the launcher, NMS and compatibility facades, must pass absent-deps mode.
+    private static Set<String> optional(JarFile jar, Set<String> names) throws Exception {
+        Set<String> isolated = new HashSet<>(Arrays.asList(EXPANSION, REGISTRATION, IMPL, FACTORY));
+        Map<String,String> enclosing = new HashMap<>();
+        for (String name : names) {
+            // Identify nested classes through their InnerClasses / EnclosingMethod
+            // attribute, not a package-wide exclusion which would accidentally exempt the core facade.
+            ClassNode node = node(jar, name, ClassReader.SKIP_CODE);
+            String owner = node.outerClass;
+            for (InnerClassNode inner : node.innerClasses) {
+                if (node.name.equals(inner.name) && inner.outerName != null) owner = inner.outerName;
+            }
+            if (owner != null) enclosing.put(name, owner.replace('/', '.'));
+        }
+        boolean changed;
+        do {
+            changed = false;
+            for (Map.Entry<String,String> e : enclosing.entrySet())
+                if (isolated.contains(e.getValue())) changed |= isolated.add(e.getKey());
+        } while (changed);
+        return isolated;
+    }
+    private static ClassNode node(JarFile jar, String name, int flags) throws Exception {
+        ClassNode n = new ClassNode();
+        try (java.io.InputStream in = jar.getInputStream(jar.getJarEntry(name.replace('.', '/') + ".class"))) {
+            new ClassReader(in).accept(n, flags | ClassReader.SKIP_FRAMES | ClassReader.SKIP_DEBUG);
+        }
+        return n;
+    }
+    private static int resolve(Class<?> type) {
+        int n = 0;
+        type.getSuperclass(); type.getInterfaces(); type.getGenericSuperclass(); type.getGenericInterfaces();
+        // Class.forName(..., false) alone can leave method/field descriptors unresolved, especially on Java 8.
+        for (Method m : type.getDeclaredMethods()) {
+            m.getReturnType(); m.getParameterTypes(); m.getExceptionTypes();
+            m.getGenericReturnType(); m.getGenericParameterTypes(); m.getDeclaredAnnotations(); n++;
+        }
+        for (Constructor<?> c : type.getDeclaredConstructors()) {
+            c.getParameterTypes(); c.getGenericParameterTypes(); c.getExceptionTypes(); n++;
+        }
+        for (Field f : type.getDeclaredFields()) { f.getType(); f.getGenericType(); }
+        return n;
+    }
+    private static void negativeControl(String name, String... missing) throws Exception {
+        try { resolve(load(name)); }
+        catch (NoClassDefFoundError expected) {
+            String msg = String.valueOf(expected.getMessage()).replace('/', '.');
+            for (String pkg : missing) if (msg.contains(pkg)) return;
+            throw new AssertionError("Wrong failure for absent-dependency control " + name, expected);
+        }
+        throw new AssertionError("Negative control loaded without its required API: " + name);
+    }
+    private static void exerciseLibraries(File file) throws Exception {
+        Class<?> gson = load(APP + "libs.gson.Gson");
+        origin(gson, file);
+        // Run a real business path so an unrelocated reference cannot be masked by merely listing Gson.class.
+        Class<?> text = load(APP + "translate.TextComponents");
+        String translated = (String)text.getMethod("translateJson", String.class, Function.class).invoke(null,
+                "{\"text\":\"hello\"}", (Function<String,String>)(s -> "world"));
+        require("{\"text\":\"world\"}".equals(translated), "Relocated Gson path returned: " + translated);
+        int count = 0;
+        for (Driver driver : ServiceLoader.load(Driver.class, LOADER)) {
+            require("com.mysql.cj.jdbc.Driver".equals(driver.getClass().getName()), "Unexpected JDBC provider: " + driver);
+            origin(driver.getClass(), file);
+            // URL parsing only. Never connect or call DriverManager.getConnection().
+            require(driver.acceptsURL("jdbc:mysql://localhost/example") && !driver.acceptsURL("jdbc:other:example"),
+                    "MySQL SPI positive/negative URL recognition failed");
+            count++;
+        }
+        require(count == 1, "Expected one JDBC ServiceLoader provider from the release, got " + count);
+    }
+    private static void realCallbacks(JarFile jar, Set<String> names) throws Exception {
+        Class<?> papi = load(BASE), expansion = load(EXPANSION);
+        require(papi.isAssignableFrom(expansion), EXPANSION + " no longer extends " + BASE);
+        expansion.getConstructor(load(MAIN));
+        Class<?> player = load("org.bukkit.entity.Player");
+        Method callback = expansion.getDeclaredMethod("onPlaceholderRequest", player, String.class);
+        require(Modifier.isPublic(callback.getModifiers()) && callback.getReturnType() == String.class, "Wrong PAPI callback");
+        for (String method : Arrays.asList("register", "unregister")) {
+            require(expansion.getMethod(method).getReturnType() == Boolean.TYPE, "Wrong PAPI lifecycle: " + method);
+        }
+        // Exercise the actual expansion against real PAPI classes, without initializing a provider or a server.
+        Object instance = expansion.getConstructor(load(MAIN)).newInstance(new Object[]{null});
+        require("cpi18n".equals(expansion.getMethod("getIdentifier").invoke(instance)), "Wrong PAPI identifier");
+        Method request = expansion.getDeclaredMethod("onRequest", load("org.bukkit.OfflinePlayer"), String.class);
+        require("".equals(request.invoke(instance, null, "locale")) && request.invoke(instance, null, "unknown_key") == null
+                && "".equals(callback.invoke(instance, null, "language_code")), "PAPI callback/unknown-key contract failed");
+        Class<?> registration = load(REGISTRATION);
+        registration.getConstructor(load(MAIN), load("org.bukkit.plugin.Plugin"));
+        Class<?> loaded = load("me.clip.placeholderapi.events.ExpansionsLoadedEvent");
+        require(Arrays.stream(registration.getDeclaredMethods()).anyMatch(m -> m.isAnnotationPresent(EventHandler.class)
+                && Arrays.equals(m.getParameterTypes(), new Class<?>[]{loaded})), "No Bukkit callback for PAPI ExpansionsLoadedEvent");
+        Set<String> edges = new HashSet<>();
+        for (MethodNode m : node(jar, REGISTRATION, 0).methods) for (AbstractInsnNode insn : m.instructions) {
+            if (insn instanceof MethodInsnNode) {
+                MethodInsnNode call = (MethodInsnNode)insn;
+                if (call.owner.equals("me/clip/placeholderapi/expansion/manager/LocalExpansionManager")) edges.add(call.name);
+            }
+        }
+        require(edges.containsAll(Arrays.asList("getExpansion", "register", "unregister")), "Missing PAPI registration bytecode calls: " + edges);
+        boolean named = false;
+        for (MethodNode m : node(jar, EXTRA + "papi.PlaceholderHook", 0).methods) for (AbstractInsnNode insn : m.instructions)
+            if (insn instanceof LdcInsnNode && REGISTRATION.equals(((LdcInsnNode)insn).cst)) named = true;
+        require(named, "PAPI delayed class name does not select the final registration implementation");
+        Class<?> listener = load(PE + "event.PacketListenerCommon");
+        Set<String> callbacks = new TreeSet<>();
+        for (String name : names) {
+            Class<?> t = load(name);
+            if (listener.isAssignableFrom(t)) {
+                for (String action : Arrays.asList("Send", "Receive")) {
+                    String method = "onPacket" + action;
+                    Class<?> event = load(PE + "event.Packet" + action + "Event");
+                    try {
+                        Method m = t.getDeclaredMethod(method, event);
+                        require(m.getReturnType() == Void.TYPE && Modifier.isPublic(m.getModifiers()), "Bad " + m);
+                        callbacks.add(method);
+                    } catch (NoSuchMethodException unusedDirection) { /* listeners can be one-way */ }
+                }
+            }
+        }
+        require(callbacks.size() == 2, "Expected actual sent/received packet listener overrides, found " + callbacks);
+        System.out.println("Real PAPI expansion and PacketEvents override descriptors: " + callbacks);
+    }
+    public static void main(String[] args) throws Exception {
+        String mode = args[0];
+        File artifact = new File(args[1]).getCanonicalFile();
+        require(args[2].equals(System.getProperty("java.specification.version")), "Wrong Java runtime: " + System.getProperty("java.version"));
+        require(ManagementFactory.getRuntimeMXBean().getInputArguments().contains("-Xverify:all"), "Missing -Xverify:all");
+        File scratch = new File(args[3]).getCanonicalFile();
+        OfflineFence fence = new OfflineFence(scratch);
+        System.setSecurityManager(fence);
+        try (JarFile jar = new JarFile(artifact)) {
+            absent("com.comphenix.protocol.ProtocolLibrary");
+            absent("com.google.gson.Gson");
+            if ("archive".equals(mode)) {
+                ArchiveCheck.check(jar);
+            } else if (mode.startsWith("bind-")) {
+                absent(MAIN); absent(PE + "PacketEvents"); absent(ADVENTURE);
+                absent(BASE);
+                BindingProbe.check(artifact, scratch);
+            } else {
+                boolean full = "full".equals(mode);
+                require(full || "core".equals(mode), "Unknown mode " + mode);
+                Set<String> names = business(jar);
+                if (full) { load(BASE); load(PE + "PacketEvents"); load(ADVENTURE); }
+                else {
+                    absent(BASE); absent(PE + "PacketEvents"); absent(ADVENTURE);
+                    negativeControl(EXPANSION, "me.clip.placeholderapi.");
+                    negativeControl(IMPL, PE, "net.kyori.");
+                }
+                Set<String> isolated = optional(jar, names);
+                int types = 0, members = 0;
+                for (String name : names) {
+                    if (full || !isolated.contains(name)) {
+                        try {
+                            Class<?> cls = load(name);
+                            origin(cls, artifact); members += resolve(cls); types++;
+                        } catch (LinkageError | TypeNotPresentException failure) {
+                            throw new AssertionError(mode + " could not resolve " + name, failure);
+                        }
+                    }
+                }
+                if (full) { LinkCheck.check(jar, names); realCallbacks(jar, names); }
+                exerciseLibraries(artifact);
+                System.out.println(mode + ": resolved " + types + "/" + names.size() + " business classes, " + members + " declared methods/constructors; Gson + JDBC SPI OK");
+            }
+        }
+        require(fence.first.get() == null, "Forbidden operation (even if caught by plugin): " + fence.first.get());
+        System.out.println("PASS " + mode + " on " + System.getProperty("java.runtime.version"));
+    }
+    /** A test tripwire for this trusted local artifact, not an untrusted-code sandbox. No global setting. */
+    private static final class OfflineFence extends SecurityManager {
+        private final File scratch;
+        final AtomicReference<String> first = new AtomicReference<>();
+        OfflineFence(File scratch) { this.scratch = scratch; }
+        @Override public void checkPermission(Permission permission) { }
+        @Override public void checkPermission(Permission permission, Object context) { }
+        private void deny(String action) {
+            first.compareAndSet(null, action);
+            throw new SecurityException("Offline release check forbids " + action);
+        }
+        private void checkFile(String path) {
+            try {
+                if (new File(path).getCanonicalFile().toPath().startsWith(scratch.toPath())) return;
+            } catch (IOException ignored) { }
+            deny("write/delete outside fixture: " + path);
+        }
+        @Override public void checkWrite(String path) { checkFile(path); }
+        @Override public void checkDelete(String path) { checkFile(path); }
+        @Override public void checkWrite(FileDescriptor fd) { }
+        @Override public void checkExec(String cmd) { deny("exec " + cmd); }
+        @Override public void checkConnect(String host, int port) { deny("connect " + host + ":" + port); }
+        @Override public void checkConnect(String host, int port, Object context) { checkConnect(host, port); }
+        @Override public void checkListen(int port) { deny("listen " + port); }
+        @Override public void checkAccept(String host, int port) { deny("accept " + host + ":" + port); }
+        @Override public void checkMulticast(InetAddress group) { deny("multicast " + group); }
+    }
+}

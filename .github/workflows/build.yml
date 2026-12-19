@@ -1,0 +1,42 @@
+name: Build and verify cpi18n
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            21
+          cache: maven
+      - name: Package with JDK 21 (Java 8 bytecode)
+        run: |
+          mvn -B -ntp -U package
+          mvn -B -ntp org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get -Dartifact=org.ow2.asm:asm-tree:9.7.1
+      - name: Isolated source cases and static JAR checks on Java 8 and 21
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $jdk8 = $env:JAVA_HOME_8_X64
+          $jdk21 = $env:JAVA_HOME_21_X64
+          ./build-tools/tests/verify-translation.ps1 -Jdk8 $jdk8 -Jdk21 $jdk21
+          $version = ([xml](Get-Content pom.xml -Raw)).project.version
+          $jar = "target/cpi18n-$version.jar"
+          ./build-tools/verify-release.ps1 -ArchiveOnly -Jar $jar -Java8Home $jdk8 -Java21Home $jdk21
+          Get-FileHash -LiteralPath $jar -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpi18n
+          path: target/cpi18n-*.jar
+          if-no-files-found: error

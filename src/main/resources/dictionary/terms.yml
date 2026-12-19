@@ -1,0 +1,4654 @@
+# cpi18n 内置离线词典（UTF-8）
+# 键：英文原文，匹配时不区分大小写，多个单词用空格分隔（连续空格会被视为一个分隔）
+# en：中文翻译回英文时输出的文本
+# zh_cn：简体中文译文；繁体中文由 dictionary/zh_tw.yml 自动转换
+# 可自行补充条目，格式保持一致即可，执行 /cpi18n reload 生效。
+# previous-zh_cn 仅记录旧版默认值，升级时用于识别未经修改的词条。自定义译文优先。
+
+# ---------- 问候 / 通用 ----------
+welcome:
+  en: Welcome
+  zh_cn: 欢迎
+"welcome back":
+  en: Welcome back
+  zh_cn: 欢迎回来
+"welcome to the server":
+  en: Welcome to the server
+  zh_cn: 欢迎来到服务器
+"welcome to":
+  en: Welcome to
+  zh_cn: 欢迎来到
+hello:
+  en: Hello
+  zh_cn: 你好
+hi:
+  en: Hi
+  zh_cn: 你好
+bye:
+  en: Bye
+  zh_cn: 再见
+goodbye:
+  en: Goodbye
+  zh_cn: 再见
+"see you":
+  en: See you
+  zh_cn: 再见
+"good luck":
+  en: Good luck
+  zh_cn: 祝你好运
+"have fun":
+  en: Have fun
+  zh_cn: 玩得开心
+thanks:
+  en: Thanks
+  zh_cn: 谢谢
+"thank you":
+  en: Thank you
+  zh_cn: 谢谢你
+please:
+  en: Please
+  zh_cn: 请
+sorry:
+  en: Sorry
+  zh_cn: 抱歉
+
+# ---------- 玩家 / 服务器 ----------
+player:
+  en: Player
+  zh_cn: 玩家
+players:
+  en: Players
+  zh_cn: 玩家
+server:
+  en: Server
+  zh_cn: 服务器
+servers:
+  en: Servers
+  zh_cn: 服务器
+online:
+  en: Online
+  zh_cn: 在线
+offline:
+  en: Offline
+  zh_cn: 离线
+"online players":
+  en: Online players
+  zh_cn: 在线玩家
+"player list":
+  en: Player list
+  zh_cn: 玩家列表
+join:
+  en: Join
+  zh_cn: 加入
+joined:
+  en: Joined
+  zh_cn: 加入了
+"joined the game":
+  en: Joined the game
+  zh_cn: 加入了游戏
+"left the game":
+  en: Left the game
+  zh_cn: 离开了游戏
+leave:
+  en: Leave
+  zh_cn: 离开
+left:
+  en: Left
+  zh_cn: 离开了
+quit:
+  en: Quit
+  zh_cn: 退出
+"has joined":
+  en: Has joined
+  zh_cn: 已加入
+"has left":
+  en: Has left
+  zh_cn: 已离开
+"you joined the server":
+  en: You joined the server
+  zh_cn: 你已加入服务器
+"you have joined":
+  en: You have joined
+  zh_cn: 你已加入
+"you left the server":
+  en: You left the server
+  zh_cn: 你离开了服务器
+game:
+  en: Game
+  zh_cn: 游戏
+games:
+  en: Games
+  zh_cn: 游戏
+world:
+  en: World
+  zh_cn: 世界
+worlds:
+  en: Worlds
+  zh_cn: 世界
+nether:
+  en: Nether
+  zh_cn: 下界
+overworld:
+  en: Overworld
+  zh_cn: 主世界
+"the end":
+  en: The End
+  zh_cn: 末地
+spawn:
+  en: Spawn
+  zh_cn: 出生点
+home:
+  en: Home
+  zh_cn: 家
+warp:
+  en: Warp
+  zh_cn: 传送点
+teleport:
+  en: Teleport
+  zh_cn: 传送
+teleported:
+  en: Teleported
+  zh_cn: 已传送
+teleporting:
+  en: Teleporting
+  zh_cn: 传送中
+"you have been teleported":
+  en: You have been teleported
+  zh_cn: 你已被传送
+
+# ---------- 权限 / 命令 / 状态 ----------
+permission:
+  en: Permission
+  zh_cn: 权限
+permissions:
+  en: Permissions
+  zh_cn: 权限
+"no permission":
+  en: No permission
+  zh_cn: 无权限
+"permission denied":
+  en: Permission denied
+  zh_cn: 权限不足
+"you do not have permission":
+  en: You do not have permission
+  zh_cn: 你没有权限
+command:
+  en: Command
+  zh_cn: 命令
+commands:
+  en: Commands
+  zh_cn: 命令
+"invalid command":
+  en: Invalid command
+  zh_cn: 无效命令
+"unknown command":
+  en: Unknown command
+  zh_cn: 未知命令
+"command not found":
+  en: Command not found
+  zh_cn: 命令不存在
+usage:
+  en: Usage
+  zh_cn: 用法
+help:
+  en: Help
+  zh_cn: 帮助
+info:
+  en: Info
+  zh_cn: 信息
+information:
+  en: Information
+  zh_cn: 信息
+error:
+  en: Error
+  zh_cn: 错误
+errors:
+  en: Errors
+  zh_cn: 错误
+success:
+  en: Success
+  zh_cn: 成功
+successfully:
+  en: Successfully
+  zh_cn: 成功
+warning:
+  en: Warning
+  zh_cn: 警告
+warnings:
+  en: Warnings
+  zh_cn: 警告
+failed:
+  en: Failed
+  zh_cn: 失败
+failure:
+  en: Failure
+  zh_cn: 失败
+"not found":
+  en: Not found
+  zh_cn: 未找到
+"player not found":
+  en: Player not found
+  zh_cn: 未找到玩家
+  previous-zh_cn: 玩家不存在
+"invalid player":
+  en: Invalid player
+  zh_cn: 无效玩家
+"you must be a player":
+  en: You must be a player
+  zh_cn: 你必须是一名玩家
+"please wait":
+  en: Please wait
+  zh_cn: 请稍候
+waiting:
+  en: Waiting
+  zh_cn: 等待中
+loading:
+  en: Loading
+  zh_cn: 加载中
+loaded:
+  en: Loaded
+  zh_cn: 已加载
+"please try again later":
+  en: Please try again later
+  zh_cn: 请稍后再试
+"an error occurred":
+  en: An error occurred
+  zh_cn: 发生错误
+"something went wrong":
+  en: Something went wrong
+  zh_cn: 出错了
+"access denied":
+  en: Access denied
+  zh_cn: 拒绝访问
+"server is full":
+  en: Server is full
+  zh_cn: 服务器已满
+"server is restarting":
+  en: Server is restarting
+  zh_cn: 服务器正在重启
+"server restart":
+  en: Server restart
+  zh_cn: 服务器重启
+"server closed":
+  en: Server closed
+  zh_cn: 服务器已关闭
+"server started":
+  en: Server started
+  zh_cn: 服务器已启动
+"player is not online":
+  en: Player is not online
+  zh_cn: 玩家不在线
+"player is offline":
+  en: Player is offline
+  zh_cn: 玩家已离线
+
+# ---------- 时间 / 冷却 ----------
+second:
+  en: Second
+  zh_cn: 秒
+seconds:
+  en: Seconds
+  zh_cn: 秒
+minute:
+  en: Minute
+  zh_cn: 分钟
+minutes:
+  en: Minutes
+  zh_cn: 分钟
+hour:
+  en: Hour
+  zh_cn: 小时
+hours:
+  en: Hours
+  zh_cn: 小时
+day:
+  en: Day
+  zh_cn: 天
+days:
+  en: Days
+  zh_cn: 天
+week:
+  en: Week
+  zh_cn: 周
+weeks:
+  en: Weeks
+  zh_cn: 周
+month:
+  en: Month
+  zh_cn: 月
+months:
+  en: Months
+  zh_cn: 月
+year:
+  en: Year
+  zh_cn: 年
+years:
+  en: Years
+  zh_cn: 年
+today:
+  en: Today
+  zh_cn: 今天
+tomorrow:
+  en: Tomorrow
+  zh_cn: 明天
+yesterday:
+  en: Yesterday
+  zh_cn: 昨天
+now:
+  en: Now
+  zh_cn: 现在
+cooldown:
+  en: Cooldown
+  zh_cn: 冷却
+"on cooldown":
+  en: On cooldown
+  zh_cn: 冷却中
+
+# ---------- 背包 / 物品 ----------
+inventory:
+  en: Inventory
+  zh_cn: 背包
+"inventory full":
+  en: Inventory full
+  zh_cn: 背包已满
+item:
+  en: Item
+  zh_cn: 物品
+items:
+  en: Items
+  zh_cn: 物品
+block:
+  en: Block
+  zh_cn: 方块
+blocks:
+  en: Blocks
+  zh_cn: 方块
+tool:
+  en: Tool
+  zh_cn: 工具
+tools:
+  en: Tools
+  zh_cn: 工具
+weapon:
+  en: Weapon
+  zh_cn: 武器
+weapons:
+  en: Weapons
+  zh_cn: 武器
+armor:
+  en: Armor
+  zh_cn: 护甲
+helmet:
+  en: Helmet
+  zh_cn: 头盔
+chestplate:
+  en: Chestplate
+  zh_cn: 胸甲
+leggings:
+  en: Leggings
+  zh_cn: 护腿
+boots:
+  en: Boots
+  zh_cn: 靴子
+sword:
+  en: Sword
+  zh_cn: 剑
+pickaxe:
+  en: Pickaxe
+  zh_cn: 镐
+axe:
+  en: Axe
+  zh_cn: 斧
+shovel:
+  en: Shovel
+  zh_cn: 锹
+bow:
+  en: Bow
+  zh_cn: 弓
+arrow:
+  en: Arrow
+  zh_cn: 箭
+potion:
+  en: Potion
+  zh_cn: 药水
+food:
+  en: Food
+  zh_cn: 食物
+apple:
+  en: Apple
+  zh_cn: 苹果
+bread:
+  en: Bread
+  zh_cn: 面包
+coal:
+  en: Coal
+  zh_cn: 煤炭
+iron:
+  en: Iron
+  zh_cn: 铁
+"iron ingot":
+  en: Iron ingot
+  zh_cn: 铁锭
+gold:
+  en: Gold
+  zh_cn: 金
+"gold ingot":
+  en: Gold ingot
+  zh_cn: 金锭
+diamond:
+  en: Diamond
+  zh_cn: 钻石
+diamonds:
+  en: Diamonds
+  zh_cn: 钻石
+emerald:
+  en: Emerald
+  zh_cn: 绿宝石
+emeralds:
+  en: Emeralds
+  zh_cn: 绿宝石
+redstone:
+  en: Redstone
+  zh_cn: 红石
+lapis:
+  en: Lapis
+  zh_cn: 青金石
+quartz:
+  en: Quartz
+  zh_cn: 石英
+obsidian:
+  en: Obsidian
+  zh_cn: 黑曜石
+stone:
+  en: Stone
+  zh_cn: 石头
+cobblestone:
+  en: Cobblestone
+  zh_cn: 圆石
+"stone bricks":
+  en: Stone bricks
+  zh_cn: 石砖
+dirt:
+  en: Dirt
+  zh_cn: 泥土
+grass:
+  en: Grass
+  zh_cn: 草
+wood:
+  en: Wood
+  zh_cn: 木头
+planks:
+  en: Planks
+  zh_cn: 木板
+log:
+  en: Log
+  zh_cn: 原木
+sand:
+  en: Sand
+  zh_cn: 沙子
+glass:
+  en: Glass
+  zh_cn: 玻璃
+wool:
+  en: Wool
+  zh_cn: 羊毛
+chest:
+  en: Chest
+  zh_cn: 箱子
+furnace:
+  en: Furnace
+  zh_cn: 熔炉
+"crafting table":
+  en: Crafting table
+  zh_cn: 工作台
+"enchanting table":
+  en: Enchanting table
+  zh_cn: 附魔台
+anvil:
+  en: Anvil
+  zh_cn: 铁砧
+bed:
+  en: Bed
+  zh_cn: 床
+torch:
+  en: Torch
+  zh_cn: 火把
+ladder:
+  en: Ladder
+  zh_cn: 梯子
+door:
+  en: Door
+  zh_cn: 门
+trapdoor:
+  en: Trapdoor
+  zh_cn: 活板门
+fence:
+  en: Fence
+  zh_cn: 栅栏
+"fence gate":
+  en: Fence gate
+  zh_cn: 栅栏门
+stairs:
+  en: Stairs
+  zh_cn: 楼梯
+slab:
+  en: Slab
+  zh_cn: 台阶
+wall:
+  en: Wall
+  zh_cn: 墙
+carpet:
+  en: Carpet
+  zh_cn: 地毯
+banner:
+  en: Banner
+  zh_cn: 旗帜
+sign:
+  en: Sign
+  zh_cn: 告示牌
+"flower pot":
+  en: Flower pot
+  zh_cn: 花盆
+painting:
+  en: Painting
+  zh_cn: 画
+"item frame":
+  en: Item frame
+  zh_cn: 物品展示框
+"armor stand":
+  en: Armor stand
+  zh_cn: 盔甲架
+beacon:
+  en: Beacon
+  zh_cn: 信标
+hopper:
+  en: Hopper
+  zh_cn: 漏斗
+dropper:
+  en: Dropper
+  zh_cn: 投掷器
+dispenser:
+  en: Dispenser
+  zh_cn: 发射器
+piston:
+  en: Piston
+  zh_cn: 活塞
+"sticky piston":
+  en: Sticky piston
+  zh_cn: 黏性活塞
+observer:
+  en: Observer
+  zh_cn: 侦测器
+"note block":
+  en: Note block
+  zh_cn: 音符盒
+jukebox:
+  en: Jukebox
+  zh_cn: 唱片机
+"brewing stand":
+  en: Brewing stand
+  zh_cn: 酿造台
+cauldron:
+  en: Cauldron
+  zh_cn: 炼药锅
+"redstone repeater":
+  en: Redstone repeater
+  zh_cn: 红石中继器
+"redstone comparator":
+  en: Redstone comparator
+  zh_cn: 红石比较器
+"daylight sensor":
+  en: Daylight sensor
+  zh_cn: 阳光探测器
+"tripwire hook":
+  en: Tripwire hook
+  zh_cn: 绊线钩
+"pressure plate":
+  en: Pressure plate
+  zh_cn: 压力板
+button:
+  en: Button
+  zh_cn: 按钮
+lever:
+  en: Lever
+  zh_cn: 拉杆
+spawner:
+  en: Spawner
+  zh_cn: 刷怪笼
+"mob spawner":
+  en: Mob spawner
+  zh_cn: 刷怪笼
+"ender pearl":
+  en: Ender pearl
+  zh_cn: 末影珍珠
+"eye of ender":
+  en: Eye of ender
+  zh_cn: 末影之眼
+"blaze rod":
+  en: Blaze rod
+  zh_cn: 烈焰棒
+"blaze powder":
+  en: Blaze powder
+  zh_cn: 烈焰粉
+"golden apple":
+  en: Golden apple
+  zh_cn: 金苹果
+"enchanted golden apple":
+  en: Enchanted golden apple
+  zh_cn: 附魔金苹果
+cookie:
+  en: Cookie
+  zh_cn: 曲奇
+cake:
+  en: Cake
+  zh_cn: 蛋糕
+carrot:
+  en: Carrot
+  zh_cn: 胡萝卜
+potato:
+  en: Potato
+  zh_cn: 马铃薯
+"baked potato":
+  en: Baked potato
+  zh_cn: 烤马铃薯
+melon:
+  en: Melon
+  zh_cn: 西瓜
+pumpkin:
+  en: Pumpkin
+  zh_cn: 南瓜
+wheat:
+  en: Wheat
+  zh_cn: 小麦
+seeds:
+  en: Seeds
+  zh_cn: 种子
+bucket:
+  en: Bucket
+  zh_cn: 桶
+"water bucket":
+  en: Water bucket
+  zh_cn: 水桶
+"lava bucket":
+  en: Lava bucket
+  zh_cn: 岩浆桶
+"milk bucket":
+  en: Milk bucket
+  zh_cn: 牛奶桶
+"fishing rod":
+  en: Fishing rod
+  zh_cn: 钓鱼竿
+"flint and steel":
+  en: Flint and steel
+  zh_cn: 打火石
+shears:
+  en: Shears
+  zh_cn: 剪刀
+compass:
+  en: Compass
+  zh_cn: 指南针
+clock:
+  en: Clock
+  zh_cn: 钟
+map:
+  en: Map
+  zh_cn: 地图
+paper:
+  en: Paper
+  zh_cn: 纸
+book:
+  en: Book
+  zh_cn: 书
+"book and quill":
+  en: Book and quill
+  zh_cn: 书与笔
+"written book":
+  en: Written book
+  zh_cn: 成书
+"enchanted book":
+  en: Enchanted book
+  zh_cn: 附魔书
+bone:
+  en: Bone
+  zh_cn: 骨头
+string:
+  en: String
+  zh_cn: 线
+feather:
+  en: Feather
+  zh_cn: 羽毛
+leather:
+  en: Leather
+  zh_cn: 皮革
+gunpowder:
+  en: Gunpowder
+  zh_cn: 火药
+"slime ball":
+  en: Slime ball
+  zh_cn: 黏液球
+"magma cream":
+  en: Magma cream
+  zh_cn: 岩浆膏
+"ghast tear":
+  en: Ghast tear
+  zh_cn: 恶魂之泪
+"nether star":
+  en: Nether star
+  zh_cn: 下界之星
+"dragon egg":
+  en: Dragon egg
+  zh_cn: 龙蛋
+elytra:
+  en: Elytra
+  zh_cn: 鞘翅
+"totem of undying":
+  en: Totem of undying
+  zh_cn: 不死图腾
+shield:
+  en: Shield
+  zh_cn: 盾牌
+trident:
+  en: Trident
+  zh_cn: 三叉戟
+crossbow:
+  en: Crossbow
+  zh_cn: 弩
+"spectral arrow":
+  en: Spectral arrow
+  zh_cn: 光灵箭
+"tipped arrow":
+  en: Tipped arrow
+  zh_cn: 药箭
+nametag:
+  en: Name tag
+  zh_cn: 命名牌
+saddle:
+  en: Saddle
+  zh_cn: 鞍
+lead:
+  en: Lead
+  zh_cn: 拴绳
+boat:
+  en: Boat
+  zh_cn: 船
+minecart:
+  en: Minecart
+  zh_cn: 矿车
+rail:
+  en: Rail
+  zh_cn: 铁轨
+"experience bottle":
+  en: Bottle o' Enchanting
+  zh_cn: 附魔之瓶
+"potion of healing":
+  en: Potion of Healing
+  zh_cn: 治疗药水
+"potion of strength":
+  en: Potion of Strength
+  zh_cn: 力量药水
+"potion of speed":
+  en: Potion of Speed
+  zh_cn: 迅捷药水
+  previous-zh_cn: 速度药水
+"potion of invisibility":
+  en: Potion of Invisibility
+  zh_cn: 隐身药水
+"oak wood":
+  en: Oak wood
+  zh_cn: 橡木
+"spruce wood":
+  en: Spruce wood
+  zh_cn: 云杉木
+"birch wood":
+  en: Birch wood
+  zh_cn: 白桦木
+"jungle wood":
+  en: Jungle wood
+  zh_cn: 丛林木
+"acacia wood":
+  en: Acacia wood
+  zh_cn: 金合欢木
+"dark oak wood":
+  en: Dark oak wood
+  zh_cn: 深色橡木
+glowstone:
+  en: Glowstone
+  zh_cn: 荧石
+netherrack:
+  en: Netherrack
+  zh_cn: 下界岩
+"soul sand":
+  en: Soul sand
+  zh_cn: 灵魂沙
+"end stone":
+  en: End stone
+  zh_cn: 末地石
+"purpur block":
+  en: Purpur block
+  zh_cn: 紫珀块
+
+# ---------- 生物 ----------
+zombie:
+  en: Zombie
+  zh_cn: 僵尸
+skeleton:
+  en: Skeleton
+  zh_cn: 骷髅
+creeper:
+  en: Creeper
+  zh_cn: 苦力怕
+spider:
+  en: Spider
+  zh_cn: 蜘蛛
+enderman:
+  en: Enderman
+  zh_cn: 末影人
+witch:
+  en: Witch
+  zh_cn: 女巫
+slime:
+  en: Slime
+  zh_cn: 史莱姆
+villager:
+  en: Villager
+  zh_cn: 村民
+cow:
+  en: Cow
+  zh_cn: 牛
+pig:
+  en: Pig
+  zh_cn: 猪
+sheep:
+  en: Sheep
+  zh_cn: 羊
+chicken:
+  en: Chicken
+  zh_cn: 鸡
+horse:
+  en: Horse
+  zh_cn: 马
+wolf:
+  en: Wolf
+  zh_cn: 狼
+cat:
+  en: Cat
+  zh_cn: 猫
+blaze:
+  en: Blaze
+  zh_cn: 烈焰人
+ghast:
+  en: Ghast
+  zh_cn: 恶魂
+dragon:
+  en: Dragon
+  zh_cn: 龙
+wither:
+  en: Wither
+  zh_cn: 凋灵
+boss:
+  en: Boss
+  zh_cn: 首领
+mob:
+  en: Mob
+  zh_cn: 生物
+  previous-zh_cn: 怪物
+monsters:
+  en: Monsters
+  zh_cn: 怪物
+animals:
+  en: Animals
+  zh_cn: 动物
+"zombie pigman":
+  en: Zombie pigman
+  zh_cn: 僵尸猪人
+"zombified piglin":
+  en: Zombified piglin
+  zh_cn: 僵尸猪灵
+husk:
+  en: Husk
+  zh_cn: 尸壳
+stray:
+  en: Stray
+  zh_cn: 流浪者
+drowned:
+  en: Drowned
+  zh_cn: 溺尸
+pillager:
+  en: Pillager
+  zh_cn: 掠夺者
+vindicator:
+  en: Vindicator
+  zh_cn: 卫道士
+evoker:
+  en: Evoker
+  zh_cn: 唤魔者
+ravager:
+  en: Ravager
+  zh_cn: 劫掠兽
+phantom:
+  en: Phantom
+  zh_cn: 幻翼
+guardian:
+  en: Guardian
+  zh_cn: 守卫者
+"elder guardian":
+  en: Elder guardian
+  zh_cn: 远古守卫者
+shulker:
+  en: Shulker
+  zh_cn: 潜影贝
+silverfish:
+  en: Silverfish
+  zh_cn: 蠹虫
+"cave spider":
+  en: Cave spider
+  zh_cn: 洞穴蜘蛛
+"magma cube":
+  en: Magma cube
+  zh_cn: 岩浆怪
+"wither skeleton":
+  en: Wither skeleton
+  zh_cn: 凋灵骷髅
+"iron golem":
+  en: Iron golem
+  zh_cn: 铁傀儡
+"snow golem":
+  en: Snow golem
+  zh_cn: 雪傀儡
+ocelot:
+  en: Ocelot
+  zh_cn: 豹猫
+parrot:
+  en: Parrot
+  zh_cn: 鹦鹉
+bat:
+  en: Bat
+  zh_cn: 蝙蝠
+squid:
+  en: Squid
+  zh_cn: 鱿鱼
+rabbit:
+  en: Rabbit
+  zh_cn: 兔子
+"polar bear":
+  en: Polar bear
+  zh_cn: 北极熊
+llama:
+  en: Llama
+  zh_cn: 羊驼
+fox:
+  en: Fox
+  zh_cn: 狐狸
+panda:
+  en: Panda
+  zh_cn: 熊猫
+turtle:
+  en: Turtle
+  zh_cn: 海龟
+dolphin:
+  en: Dolphin
+  zh_cn: 海豚
+bee:
+  en: Bee
+  zh_cn: 蜜蜂
+piglin:
+  en: Piglin
+  zh_cn: 猪灵
+hoglin:
+  en: Hoglin
+  zh_cn: 疣猪兽
+zoglin:
+  en: Zoglin
+  zh_cn: 僵尸疣猪兽
+strider:
+  en: Strider
+  zh_cn: 炽足兽
+
+# ---------- 附魔 ----------
+sharpness:
+  en: Sharpness
+  zh_cn: 锋利
+protection:
+  en: Protection
+  zh_cn: 保护
+unbreaking:
+  en: Unbreaking
+  zh_cn: 耐久
+efficiency:
+  en: Efficiency
+  zh_cn: 效率
+fortune:
+  en: Fortune
+  zh_cn: 时运
+"silk touch":
+  en: Silk Touch
+  zh_cn: 精准采集
+looting:
+  en: Looting
+  zh_cn: 抢夺
+"fire aspect":
+  en: Fire Aspect
+  zh_cn: 火焰附加
+knockback:
+  en: Knockback
+  zh_cn: 击退
+power:
+  en: Power
+  zh_cn: 力量
+punch:
+  en: Punch
+  zh_cn: 冲击
+infinity:
+  en: Infinity
+  zh_cn: 无限
+mending:
+  en: Mending
+  zh_cn: 经验修补
+"feather falling":
+  en: Feather Falling
+  zh_cn: 摔落保护
+thorns:
+  en: Thorns
+  zh_cn: 荆棘
+respiration:
+  en: Respiration
+  zh_cn: 水下呼吸
+"aqua affinity":
+  en: Aqua Affinity
+  zh_cn: 水下速掘
+"depth strider":
+  en: Depth Strider
+  zh_cn: 深海探索者
+
+# ---------- 经济 / 系统 ----------
+money:
+  en: Money
+  zh_cn: 金钱
+  previous-zh_cn: 金币
+balance:
+  en: Balance
+  zh_cn: 余额
+shop:
+  en: Shop
+  zh_cn: 商店
+shops:
+  en: Shops
+  zh_cn: 商店
+store:
+  en: Store
+  zh_cn: 商店
+price:
+  en: Price
+  zh_cn: 价格
+prices:
+  en: Prices
+  zh_cn: 价格
+cost:
+  en: Cost
+  zh_cn: 花费
+costs:
+  en: Costs
+  zh_cn: 花费
+free:
+  en: Free
+  zh_cn: 免费
+pay:
+  en: Pay
+  zh_cn: 支付
+paid:
+  en: Paid
+  zh_cn: 已支付
+buy:
+  en: Buy
+  zh_cn: 买入
+  previous-zh_cn: 购买
+bought:
+  en: Bought
+  zh_cn: 已购买
+sell:
+  en: Sell
+  zh_cn: 出售
+sold:
+  en: Sold
+  zh_cn: 已出售
+trade:
+  en: Trade
+  zh_cn: 交易
+traded:
+  en: Traded
+  zh_cn: 已交易
+"not enough money":
+  en: Not enough money
+  zh_cn: 资金不足
+  previous-zh_cn: 金币不足
+"purchase successful":
+  en: Purchase successful
+  zh_cn: 购买成功
+"purchase failed":
+  en: Purchase failed
+  zh_cn: 购买失败
+"you bought":
+  en: You bought
+  zh_cn: 你购买了
+"you sold":
+  en: You sold
+  zh_cn: 你出售了
+"you earned":
+  en: You earned
+  zh_cn: 你获得了
+"you received":
+  en: You received
+  zh_cn: 你收到了
+"you have received":
+  en: You have received
+  zh_cn: 你已收到
+level:
+  en: Level
+  zh_cn: 等级
+levels:
+  en: Levels
+  zh_cn: 等级
+"level up":
+  en: Level up
+  zh_cn: 升级
+experience:
+  en: Experience
+  zh_cn: 经验
+exp:
+  en: EXP
+  zh_cn: 经验
+health:
+  en: Health
+  zh_cn: 生命值
+hp:
+  en: HP
+  zh_cn: 生命值
+mana:
+  en: Mana
+  zh_cn: 魔力
+energy:
+  en: Energy
+  zh_cn: 能量
+quest:
+  en: Quest
+  zh_cn: 任务
+quests:
+  en: Quests
+  zh_cn: 任务
+"daily quest":
+  en: Daily quest
+  zh_cn: 每日任务
+"daily quests":
+  en: Daily quests
+  zh_cn: 每日任务
+"quest completed":
+  en: Quest completed
+  zh_cn: 任务完成
+"quest failed":
+  en: Quest failed
+  zh_cn: 任务失败
+reward:
+  en: Reward
+  zh_cn: 奖励
+rewards:
+  en: Rewards
+  zh_cn: 奖励
+"daily reward":
+  en: Daily reward
+  zh_cn: 每日奖励
+"reward claimed":
+  en: Reward claimed
+  zh_cn: 奖励已领取
+claim:
+  en: Claim
+  zh_cn: 领取
+claimed:
+  en: Claimed
+  zh_cn: 已领取
+vote:
+  en: Vote
+  zh_cn: 投票
+voted:
+  en: Voted
+  zh_cn: 已投票
+voting:
+  en: Voting
+  zh_cn: 投票
+"vote for us":
+  en: Vote for us
+  zh_cn: 为我们投票
+"vote now":
+  en: Vote now
+  zh_cn: 立即投票
+crate:
+  en: Crate
+  zh_cn: 宝箱
+crates:
+  en: Crates
+  zh_cn: 宝箱
+key:
+  en: Key
+  zh_cn: 钥匙
+keys:
+  en: Keys
+  zh_cn: 钥匙
+"open crate":
+  en: Open crate
+  zh_cn: 打开宝箱
+"use key":
+  en: Use key
+  zh_cn: 使用钥匙
+friend:
+  en: Friend
+  zh_cn: 好友
+friends:
+  en: Friends
+  zh_cn: 好友
+party:
+  en: Party
+  zh_cn: 队伍
+parties:
+  en: Parties
+  zh_cn: 队伍
+guild:
+  en: Guild
+  zh_cn: 公会
+guilds:
+  en: Guilds
+  zh_cn: 公会
+clan:
+  en: Clan
+  zh_cn: 家族
+clans:
+  en: Clans
+  zh_cn: 家族
+rank:
+  en: Rank
+  zh_cn: 等级
+  previous-zh_cn: 称号
+ranks:
+  en: Ranks
+  zh_cn: 等级
+  previous-zh_cn: 称号
+admin:
+  en: Admin
+  zh_cn: 管理员
+administrator:
+  en: Administrator
+  zh_cn: 管理员
+owner:
+  en: Owner
+  zh_cn: 所有者
+  previous-zh_cn: 服主
+moderator:
+  en: Moderator
+  zh_cn: 协管员
+  previous-zh_cn: 版主
+helper:
+  en: Helper
+  zh_cn: 助手
+staff:
+  en: Staff
+  zh_cn: 工作人员
+team:
+  en: Team
+  zh_cn: 队伍
+  previous-zh_cn: 团队
+community:
+  en: Community
+  zh_cn: 社区
+forum:
+  en: Forum
+  zh_cn: 论坛
+website:
+  en: Website
+  zh_cn: 网站
+donate:
+  en: Donate
+  zh_cn: 赞助
+support:
+  en: Support
+  zh_cn: 支持
+rules:
+  en: Rules
+  zh_cn: 规则
+terms:
+  en: Terms
+  zh_cn: 条款
+privacy:
+  en: Privacy
+  zh_cn: 隐私
+contact:
+  en: Contact
+  zh_cn: 联系
+"join our discord":
+  en: Join our Discord
+  zh_cn: 加入我们的 Discord
+  previous-zh_cn: 加入我们的Discord
+
+# ---------- 状态 / 惩罚 ----------
+banned:
+  en: Banned
+  zh_cn: 被封禁
+"you have been banned":
+  en: You have been banned
+  zh_cn: 你已被封禁
+muted:
+  en: Muted
+  zh_cn: 被禁言
+"you have been muted":
+  en: You have been muted
+  zh_cn: 你已被禁言
+kicked:
+  en: Kicked
+  zh_cn: 被踢出
+"you have been kicked":
+  en: You have been kicked
+  zh_cn: 你已被踢出
+"you are now afk":
+  en: You are now AFK
+  zh_cn: 你现在处于挂机状态
+"you are no longer afk":
+  en: You are no longer AFK
+  zh_cn: 你已取消挂机
+login:
+  en: Login
+  zh_cn: 登录
+"logged in":
+  en: Logged in
+  zh_cn: 已登录
+logout:
+  en: Logout
+  zh_cn: 退出登录
+  previous-zh_cn: 注销
+register:
+  en: Register
+  zh_cn: 注册
+registered:
+  en: Registered
+  zh_cn: 已注册
+
+# ---------- 界面 / 语言 ----------
+language:
+  en: Language
+  zh_cn: 语言
+languages:
+  en: Languages
+  zh_cn: 语言
+"language selection":
+  en: Language selection
+  zh_cn: 语言选择
+"select language":
+  en: Select language
+  zh_cn: 选择语言
+translate:
+  en: Translate
+  zh_cn: 翻译
+translated:
+  en: Translated
+  zh_cn: 已翻译
+translation:
+  en: Translation
+  zh_cn: 翻译
+translator:
+  en: Translator
+  zh_cn: 翻译器
+settings:
+  en: Settings
+  zh_cn: 设置
+setting:
+  en: Setting
+  zh_cn: 设置
+options:
+  en: Options
+  zh_cn: 选项
+menu:
+  en: Menu
+  zh_cn: 菜单
+"main menu":
+  en: Main menu
+  zh_cn: 主菜单
+"previous page":
+  en: Previous page
+  zh_cn: 上一页
+"next page":
+  en: Next page
+  zh_cn: 下一页
+"back to menu":
+  en: Back to menu
+  zh_cn: 返回菜单
+"confirm purchase":
+  en: Confirm purchase
+  zh_cn: 确认购买
+"click to buy":
+  en: Click to buy
+  zh_cn: 点击购买
+"click to sell":
+  en: Click to sell
+  zh_cn: 点击出售
+"click to teleport":
+  en: Click to teleport
+  zh_cn: 点击传送
+"click to open":
+  en: Click to open
+  zh_cn: 点击打开
+"click to close":
+  en: Click to close
+  zh_cn: 点击关闭
+"click to select":
+  en: Click to select
+  zh_cn: 点击选择
+"click to claim":
+  en: Click to claim
+  zh_cn: 点击领取
+"left click to":
+  en: Left click to
+  zh_cn: 左键点击
+  previous-zh_cn: 左键点击以
+"right click to":
+  en: Right click to
+  zh_cn: 右键点击
+  previous-zh_cn: 右键点击以
+"shift click":
+  en: Shift click
+  zh_cn: 按住 Shift 点击
+  previous-zh_cn: Shift点击
+"drag to":
+  en: Drag to
+  zh_cn: 拖动以
+cancel:
+  en: Cancel
+  zh_cn: 取消
+confirm:
+  en: Confirm
+  zh_cn: 确认
+back:
+  en: Back
+  zh_cn: 返回
+next:
+  en: Next
+  zh_cn: 下一个
+  previous-zh_cn: 下一页
+previous:
+  en: Previous
+  zh_cn: 上一个
+  previous-zh_cn: 上一页
+page:
+  en: Page
+  zh_cn: 页
+pages:
+  en: Pages
+  zh_cn: 页
+"please select":
+  en: Please select
+  zh_cn: 请选择
+selected:
+  en: Selected
+  zh_cn: 已选择
+selection:
+  en: Selection
+  zh_cn: 选择
+enabled:
+  en: Enabled
+  zh_cn: 已启用
+disabled:
+  en: Disabled
+  zh_cn: 已禁用
+"true":
+  en: "True"
+  zh_cn: "是"
+"false":
+  en: "False"
+  zh_cn: "否"
+"yes":
+  en: "Yes"
+  zh_cn: "是"
+"no":
+  en: "No"
+  zh_cn: "否"
+"on":
+  en: "On"
+  zh_cn: 开启
+"off":
+  en: "Off"
+  zh_cn: 关闭
+all:
+  en: All
+  zh_cn: 所有
+none:
+  en: None
+  zh_cn: 无
+new:
+  en: New
+  zh_cn: 新
+old:
+  en: Old
+  zh_cn: 旧
+more:
+  en: More
+  zh_cn: 更多
+less:
+  en: Less
+  zh_cn: 更少
+max:
+  en: Max
+  zh_cn: 最大
+min:
+  en: Min
+  zh_cn: 最小
+total:
+  en: Total
+  zh_cn: 总计
+amount:
+  en: Amount
+  zh_cn: 数量
+count:
+  en: Count
+  zh_cn: 数量
+time:
+  en: Time
+  zh_cn: 时间
+date:
+  en: Date
+  zh_cn: 日期
+start:
+  en: Start
+  zh_cn: 开始
+started:
+  en: Started
+  zh_cn: 已开始
+stop:
+  en: Stop
+  zh_cn: 停止
+stopped:
+  en: Stopped
+  zh_cn: 已停止
+end:
+  en: End
+  zh_cn: 结束
+ended:
+  en: Ended
+  zh_cn: 已结束
+restart:
+  en: Restart
+  zh_cn: 重启
+restarting:
+  en: Restarting
+  zh_cn: 重启中
+update:
+  en: Update
+  zh_cn: 更新
+updated:
+  en: Updated
+  zh_cn: 已更新
+version:
+  en: Version
+  zh_cn: 版本
+event:
+  en: Event
+  zh_cn: 活动
+events:
+  en: Events
+  zh_cn: 活动
+announcement:
+  en: Announcement
+  zh_cn: 公告
+broadcast:
+  en: Broadcast
+  zh_cn: 广播
+message:
+  en: Message
+  zh_cn: 消息
+messages:
+  en: Messages
+  zh_cn: 消息
+chat:
+  en: Chat
+  zh_cn: 聊天
+"chat message":
+  en: Chat message
+  zh_cn: 聊天消息
+word:
+  en: Word
+  zh_cn: 词
+words:
+  en: Words
+  zh_cn: 词
+name:
+  en: Name
+  zh_cn: 名称
+names:
+  en: Names
+  zh_cn: 名称
+type:
+  en: Type
+  zh_cn: 类型
+types:
+  en: Types
+  zh_cn: 类型
+value:
+  en: Value
+  zh_cn: 数值
+values:
+  en: Values
+  zh_cn: 数值
+data:
+  en: Data
+  zh_cn: 数据
+file:
+  en: File
+  zh_cn: 文件
+files:
+  en: Files
+  zh_cn: 文件
+config:
+  en: Config
+  zh_cn: 配置
+configuration:
+  en: Configuration
+  zh_cn: 配置
+plugin:
+  en: Plugin
+  zh_cn: 插件
+plugins:
+  en: Plugins
+  zh_cn: 插件
+system:
+  en: System
+  zh_cn: 系统
+
+# ---------- 战斗 / 动作 ----------
+attack:
+  en: Attack
+  zh_cn: 攻击
+damage:
+  en: Damage
+  zh_cn: 伤害
+damaged:
+  en: Damaged
+  zh_cn: 受到伤害
+defense:
+  en: Defense
+  zh_cn: 防御
+speed:
+  en: Speed
+  zh_cn: 速度
+strength:
+  en: Strength
+  zh_cn: 力量
+jump:
+  en: Jump
+  zh_cn: 跳跃
+fly:
+  en: Fly
+  zh_cn: 飞行
+heal:
+  en: Heal
+  zh_cn: 治疗
+healed:
+  en: Healed
+  zh_cn: 已治疗
+respawn:
+  en: Respawn
+  zh_cn: 重生
+respawned:
+  en: Respawned
+  zh_cn: 已重生
+die:
+  en: Die
+  zh_cn: 死亡
+died:
+  en: Died
+  zh_cn: 死了
+  previous-zh_cn: 死亡
+death:
+  en: Death
+  zh_cn: 死亡
+killed:
+  en: Killed
+  zh_cn: 击杀了
+  previous-zh_cn: 被杀
+kill:
+  en: Kill
+  zh_cn: 击杀
+kills:
+  en: Kills
+  zh_cn: 击杀数
+  previous-zh_cn: 击杀
+"you died":
+  en: You died
+  zh_cn: 你死了
+"you were killed by":
+  en: You were killed by
+  zh_cn: 击杀你的玩家：
+  previous-zh_cn: 你被以下玩家击杀：
+enter:
+  en: Enter
+  zh_cn: 进入
+exit:
+  en: Exit
+  zh_cn: 退出
+open:
+  en: Open
+  zh_cn: 打开
+opened:
+  en: Opened
+  zh_cn: 已打开
+close:
+  en: Close
+  zh_cn: 关闭
+closed:
+  en: Closed
+  zh_cn: 已关闭
+click:
+  en: Click
+  zh_cn: 点击
+"click here":
+  en: Click here
+  zh_cn: 点击这里
+"click to":
+  en: Click to
+  zh_cn: 点击
+  previous-zh_cn: 点击以
+"right click":
+  en: Right click
+  zh_cn: 右键点击
+"left click":
+  en: Left click
+  zh_cn: 左键点击
+use:
+  en: Use
+  zh_cn: 使用
+used:
+  en: Used
+  zh_cn: 已使用
+equip:
+  en: Equip
+  zh_cn: 装备
+equipped:
+  en: Equipped
+  zh_cn: 已装备
+drop:
+  en: Drop
+  zh_cn: 掉落
+dropped:
+  en: Dropped
+  zh_cn: 已掉落
+"pick up":
+  en: Pick up
+  zh_cn: 拾取
+"picked up":
+  en: Picked up
+  zh_cn: 已拾取
+craft:
+  en: Craft
+  zh_cn: 合成
+crafted:
+  en: Crafted
+  zh_cn: 已合成
+smelt:
+  en: Smelt
+  zh_cn: 冶炼
+smelted:
+  en: Smelted
+  zh_cn: 已冶炼
+enchant:
+  en: Enchant
+  zh_cn: 附魔
+enchanted:
+  en: Enchanted
+  zh_cn: 已附魔
+repair:
+  en: Repair
+  zh_cn: 修理
+repaired:
+  en: Repaired
+  zh_cn: 已修理
+give:
+  en: Give
+  zh_cn: 给予
+gave:
+  en: Gave
+  zh_cn: 已给予
+take:
+  en: Take
+  zh_cn: 拿取
+took:
+  en: Took
+  zh_cn: 已拿取
+send:
+  en: Send
+  zh_cn: 发送
+sent:
+  en: Sent
+  zh_cn: 已发送
+receive:
+  en: Receive
+  zh_cn: 收到
+received:
+  en: Received
+  zh_cn: 已收到
+found:
+  en: Found
+  zh_cn: 找到
+lost:
+  en: Lost
+  zh_cn: 丢失
+
+# ---------- 常用短语 / 虚词 ----------
+"the server":
+  en: The server
+  zh_cn: 服务器
+"to the":
+  en: To the
+  zh_cn: 到
+"of the":
+  en: Of the
+  zh_cn: 的
+"in the":
+  en: In the
+  zh_cn: 在
+"on the":
+  en: On the
+  zh_cn: 在
+"at the":
+  en: At the
+  zh_cn: 在
+"is not":
+  en: Is not
+  zh_cn: 不是
+"are not":
+  en: Are not
+  zh_cn: 不是
+cannot:
+  en: Cannot
+  zh_cn: 不能
+"can not":
+  en: Can not
+  zh_cn: 不能
+"you can":
+  en: You can
+  zh_cn: 你可以
+"you have":
+  en: You have
+  zh_cn: 你有
+"you are":
+  en: You are
+  zh_cn: 你是
+"you will":
+  en: You will
+  zh_cn: 你将
+"you need":
+  en: You need
+  zh_cn: 你需要
+"you must":
+  en: You must
+  zh_cn: 你必须
+"i am":
+  en: I am
+  zh_cn: 我是
+"we are":
+  en: We are
+  zh_cn: 我们是
+"it is":
+  en: It is
+  zh_cn: 它是
+"there is":
+  en: There is
+  zh_cn: 有
+"there are":
+  en: There are
+  zh_cn: 有
+"how to":
+  en: How to
+  zh_cn: 如何
+"how many":
+  en: How many
+  zh_cn: 多少
+"what is":
+  en: What is
+  zh_cn: 什么是
+"where is":
+  en: Where is
+  zh_cn: 在哪里
+"this is":
+  en: This is
+  zh_cn: 这是
+"that is":
+  en: That is
+  zh_cn: 那是
+this:
+  en: This
+  zh_cn: 这个
+that:
+  en: That
+  zh_cn: 那个
+these:
+  en: These
+  zh_cn: 这些
+those:
+  en: Those
+  zh_cn: 那些
+to:
+  en: To
+  zh_cn: 到
+of:
+  en: Of
+  zh_cn: 的
+in:
+  en: In
+  zh_cn: 在
+at:
+  en: At
+  zh_cn: 在
+for:
+  en: For
+  zh_cn: 为
+with:
+  en: With
+  zh_cn: 与
+and:
+  en: And
+  zh_cn: 和
+or:
+  en: Or
+  zh_cn: 或
+is:
+  en: Is
+  zh_cn: 是
+are:
+  en: Are
+  zh_cn: 是
+am:
+  en: Am
+  zh_cn: 是
+be:
+  en: Be
+  zh_cn: 是
+was:
+  en: Was
+  zh_cn: 是
+were:
+  en: Were
+  zh_cn: 是
+not:
+  en: Not
+  zh_cn: 不
+you:
+  en: You
+  zh_cn: 你
+your:
+  en: Your
+  zh_cn: 你的
+yours:
+  en: Yours
+  zh_cn: 你的
+i:
+  en: I
+  zh_cn: 我
+my:
+  en: My
+  zh_cn: 我的
+me:
+  en: Me
+  zh_cn: 我
+we:
+  en: We
+  zh_cn: 我们
+our:
+  en: Our
+  zh_cn: 我们的
+they:
+  en: They
+  zh_cn: 他们
+their:
+  en: Their
+  zh_cn: 他们的
+he:
+  en: He
+  zh_cn: 他
+she:
+  en: She
+  zh_cn: 她
+it:
+  en: It
+  zh_cn: 它
+its:
+  en: Its
+  zh_cn: 它的
+will:
+  en: Will
+  zh_cn: 将
+would:
+  en: Would
+  zh_cn: 会
+can:
+  en: Can
+  zh_cn: 可以
+could:
+  en: Could
+  zh_cn: 可以
+should:
+  en: Should
+  zh_cn: 应该
+must:
+  en: Must
+  zh_cn: 必须
+may:
+  en: May
+  zh_cn: 可能
+have:
+  en: Have
+  zh_cn: 有
+has:
+  en: Has
+  zh_cn: 有
+had:
+  en: Had
+  zh_cn: 有
+do:
+  en: Do
+  zh_cn: 做
+does:
+  en: Does
+  zh_cn: 做
+did:
+  en: Did
+  zh_cn: 做了
+from:
+  en: From
+  zh_cn: 来自
+by:
+  en: By
+  zh_cn: 由
+about:
+  en: About
+  zh_cn: 关于
+into:
+  en: Into
+  zh_cn: 进入
+up:
+  en: Up
+  zh_cn: 上
+down:
+  en: Down
+  zh_cn: 下
+out:
+  en: Out
+  zh_cn: 出
+over:
+  en: Over
+  zh_cn: 结束
+under:
+  en: Under
+  zh_cn: 在下面
+again:
+  en: Again
+  zh_cn: 再次
+also:
+  en: Also
+  zh_cn: 也
+only:
+  en: Only
+  zh_cn: 只有
+just:
+  en: Just
+  zh_cn: 只是
+very:
+  en: Very
+  zh_cn: 非常
+too:
+  en: Too
+  zh_cn: 太
+here:
+  en: Here
+  zh_cn: 这里
+there:
+  en: There
+  zh_cn: 那里
+where:
+  en: Where
+  zh_cn: 哪里
+when:
+  en: When
+  zh_cn: 什么时候
+what:
+  en: What
+  zh_cn: 什么
+who:
+  en: Who
+  zh_cn: 谁
+which:
+  en: Which
+  zh_cn: 哪个
+why:
+  en: Why
+  zh_cn: 为什么
+how:
+  en: How
+  zh_cn: 如何
+if:
+  en: If
+  zh_cn: 如果
+then:
+  en: Then
+  zh_cn: 然后
+else:
+  en: Else
+  zh_cn: 否则
+because:
+  en: Because
+  zh_cn: 因为
+so:
+  en: So
+  zh_cn: 所以
+but:
+  en: But
+  zh_cn: 但是
+however:
+  en: However
+  zh_cn: 但是
+after:
+  en: After
+  zh_cn: 之后
+before:
+  en: Before
+  zh_cn: 之前
+during:
+  en: During
+  zh_cn: 期间
+between:
+  en: Between
+  zh_cn: 之间
+through:
+  en: Through
+  zh_cn: 通过
+without:
+  en: Without
+  zh_cn: 没有
+within:
+  en: Within
+  zh_cn: 在……之内
+find:
+  en: Find
+  zh_cn: 找到
+go:
+  en: Go
+  zh_cn: 前往
+goes:
+  en: Goes
+  zh_cn: 前往
+went:
+  en: Went
+  zh_cn: 前往
+gone:
+  en: Gone
+  zh_cn: 已离开
+coin:
+  en: Coin
+  zh_cn: 金币
+coins:
+  en: Coins
+  zh_cn: 金币
+network:
+  en: Network
+  zh_cn: 网络
+try:
+  en: Try
+  zh_cn: 尝试
+tried:
+  en: Tried
+  zh_cn: 尝试
+thank:
+  en: Thank
+  zh_cn: 感谢
+using:
+  en: Using
+  zh_cn: 使用
+might:
+  en: Might
+  zh_cn: 可能
+someone:
+  en: Someone
+  zh_cn: 某人
+anyone:
+  en: Anyone
+  zh_cn: 任何人
+everyone:
+  en: Everyone
+  zh_cn: 大家
+nothing:
+  en: Nothing
+  zh_cn: 什么都没有
+something:
+  en: Something
+  zh_cn: 某物
+everything:
+  en: Everything
+  zh_cn: 一切
+already:
+  en: Already
+  zh_cn: 已经
+still:
+  en: Still
+  zh_cn: 仍然
+yet:
+  en: Yet
+  zh_cn: 还
+soon:
+  en: Soon
+  zh_cn: 很快
+later:
+  en: Later
+  zh_cn: 稍后
+alive:
+  en: Alive
+  zh_cn: 存活
+
+# ---------- 服务器 GUI / 菜单 / 物品 ----------
+scoreboard:
+  en: Scoreboard
+  zh_cn: 计分板
+score:
+  en: Score
+  zh_cn: 分数
+points:
+  en: Points
+  zh_cn: 点数
+point:
+  en: Point
+  zh_cn: 点
+deaths:
+  en: Deaths
+  zh_cn: 死亡次数
+  previous-zh_cn: 死亡
+assists:
+  en: Assists
+  zh_cn: 助攻数
+  previous-zh_cn: 助攻
+wins:
+  en: Wins
+  zh_cn: 胜场
+losses:
+  en: Losses
+  zh_cn: 败场
+win:
+  en: Win
+  zh_cn: 胜利
+lose:
+  en: Lose
+  zh_cn: 失败
+victory:
+  en: Victory
+  zh_cn: 胜利
+defeat:
+  en: Defeat
+  zh_cn: 失败
+draw:
+  en: Draw
+  zh_cn: 平局
+round:
+  en: Round
+  zh_cn: 回合
+rounds:
+  en: Rounds
+  zh_cn: 回合
+maps:
+  en: Maps
+  zh_cn: 地图
+teams:
+  en: Teams
+  zh_cn: 队伍
+vault:
+  en: Vault
+  zh_cn: 保险库
+spin:
+  en: Spin
+  zh_cn: 抽奖
+roll:
+  en: Roll
+  zh_cn: 抽取
+playtime:
+  en: Playtime
+  zh_cn: 游戏时长
+session:
+  en: Session
+  zh_cn: 会话
+daily:
+  en: Daily
+  zh_cn: 每日
+weekly:
+  en: Weekly
+  zh_cn: 每周
+monthly:
+  en: Monthly
+  zh_cn: 每月
+streak:
+  en: Streak
+  zh_cn: 连续次数
+  previous-zh_cn: 连击
+mission:
+  en: Mission
+  zh_cn: 任务
+missions:
+  en: Missions
+  zh_cn: 任务
+task:
+  en: Task
+  zh_cn: 任务
+tasks:
+  en: Tasks
+  zh_cn: 任务
+objective:
+  en: Objective
+  zh_cn: 目标
+objectives:
+  en: Objectives
+  zh_cn: 目标
+challenge:
+  en: Challenge
+  zh_cn: 挑战
+challenges:
+  en: Challenges
+  zh_cn: 挑战
+achievement:
+  en: Achievement
+  zh_cn: 成就
+achievements:
+  en: Achievements
+  zh_cn: 成就
+"daily rewards":
+  en: Daily Rewards
+  zh_cn: 每日奖励
+mystery:
+  en: Mystery
+  zh_cn: 神秘
+box:
+  en: Box
+  zh_cn: 箱子
+"mystery box":
+  en: Mystery Box
+  zh_cn: 神秘箱子
+gem:
+  en: Gem
+  zh_cn: 宝石
+gems:
+  en: Gems
+  zh_cn: 宝石
+token:
+  en: Token
+  zh_cn: 代币
+tokens:
+  en: Tokens
+  zh_cn: 代币
+profile:
+  en: Profile
+  zh_cn: 个人资料
+stats:
+  en: Stats
+  zh_cn: 统计
+statistics:
+  en: Statistics
+  zh_cn: 统计
+leaderboard:
+  en: Leaderboard
+  zh_cn: 排行榜
+ranking:
+  en: Ranking
+  zh_cn: 排名
+rankings:
+  en: Rankings
+  zh_cn: 排名
+"top players":
+  en: Top Players
+  zh_cn: 玩家排行榜
+  previous-zh_cn: 排行玩家
+top:
+  en: Top
+  zh_cn: 排行
+prestige:
+  en: Prestige
+  zh_cn: 威望
+progress:
+  en: Progress
+  zh_cn: 进度
+complete:
+  en: Complete
+  zh_cn: 完成
+completed:
+  en: Completed
+  zh_cn: 已完成
+collect:
+  en: Collect
+  zh_cn: 收集
+  previous-zh_cn: 领取
+collected:
+  en: Collected
+  zh_cn: 已收集
+  previous-zh_cn: 已领取
+"claim all":
+  en: Claim All
+  zh_cn: 一键领取
+"not claimed":
+  en: Not Claimed
+  zh_cn: 未领取
+lobby:
+  en: Lobby
+  zh_cn: 大厅
+hub:
+  en: Hub
+  zh_cn: 大厅
+play:
+  en: Play
+  zh_cn: 游玩
+"play now":
+  en: Play Now
+  zh_cn: 立即游玩
+mode:
+  en: Mode
+  zh_cn: 模式
+kit:
+  en: Kit
+  zh_cn: 套装
+cosmetics:
+  en: Cosmetics
+  zh_cn: 外观
+mail:
+  en: Mail
+  zh_cn: 邮件
+inbox:
+  en: Inbox
+  zh_cn: 收件箱
+notification:
+  en: Notification
+  zh_cn: 通知
+notifications:
+  en: Notifications
+  zh_cn: 通知
+selector:
+  en: Selector
+  zh_cn: 选择器
+select:
+  en: Select
+  zh_cn: 选择
+choose:
+  en: Choose
+  zh_cn: 选择
+"server selector":
+  en: Server Selector
+  zh_cn: 服务器选择器
+  previous-zh_cn: 服务器选择
+return:
+  en: Return
+  zh_cn: 返回
+"buy now":
+  en: Buy Now
+  zh_cn: 立即购买
+"sold out":
+  en: Sold Out
+  zh_cn: 已售罄
+"out of stock":
+  en: Out of Stock
+  zh_cn: 缺货
+requires:
+  en: Requires
+  zh_cn: 需要
+requirement:
+  en: Requirement
+  zh_cn: 需求
+requirements:
+  en: Requirements
+  zh_cn: 需求
+remaining:
+  en: Remaining
+  zh_cn: 剩余
+expires:
+  en: Expires
+  zh_cn: 过期
+expired:
+  en: Expired
+  zh_cn: 已过期
+permanent:
+  en: Permanent
+  zh_cn: 永久
+temporary:
+  en: Temporary
+  zh_cn: 限时
+uses:
+  en: Uses
+  zh_cn: 使用次数
+quantity:
+  en: Quantity
+  zh_cn: 数量
+subtotal:
+  en: Subtotal
+  zh_cn: 小计
+discount:
+  en: Discount
+  zh_cn: 折扣
+sale:
+  en: Sale
+  zh_cn: 促销
+unknown:
+  en: Unknown
+  zh_cn: 未知
+search:
+  en: Search
+  zh_cn: 搜索
+filter:
+  en: Filter
+  zh_cn: 筛选
+sort:
+  en: Sort
+  zh_cn: 排序
+"sort by":
+  en: Sort By
+  zh_cn: 排序方式
+category:
+  en: Category
+  zh_cn: 分类
+categories:
+  en: Categories
+  zh_cn: 分类
+common:
+  en: Common
+  zh_cn: 普通
+uncommon:
+  en: Uncommon
+  zh_cn: 罕见
+rare:
+  en: Rare
+  zh_cn: 稀有
+epic:
+  en: Epic
+  zh_cn: 史诗
+legendary:
+  en: Legendary
+  zh_cn: 传说
+mythic:
+  en: Mythic
+  zh_cn: 神话
+elite:
+  en: Elite
+  zh_cn: 精英
+god:
+  en: God
+  zh_cn: 神
+godly:
+  en: Godly
+  zh_cn: 神圣
+superior:
+  en: Superior
+  zh_cn: 卓越
+exclusive:
+  en: Exclusive
+  zh_cn: 专属
+limited:
+  en: Limited
+  zh_cn: 限定
+premium:
+  en: Premium
+  zh_cn: 高级
+special:
+  en: Special
+  zh_cn: 特殊
+unique:
+  en: Unique
+  zh_cn: 独特
+random:
+  en: Random
+  zh_cn: 随机
+luck:
+  en: Luck
+  zh_cn: 幸运
+chance:
+  en: Chance
+  zh_cn: 概率
+loot:
+  en: Loot
+  zh_cn: 战利品
+drops:
+  en: Drops
+  zh_cn: 掉落物
+gift:
+  en: Gift
+  zh_cn: 礼物
+present:
+  en: Present
+  zh_cn: 礼物
+bag:
+  en: Bag
+  zh_cn: 袋子
+bundle:
+  en: Bundle
+  zh_cn: 礼包
+pack:
+  en: Pack
+  zh_cn: 礼包
+package:
+  en: Package
+  zh_cn: 礼包
+case:
+  en: Case
+  zh_cn: 礼盒
+capsule:
+  en: Capsule
+  zh_cn: 胶囊
+ticket:
+  en: Ticket
+  zh_cn: 票券
+coupon:
+  en: Coupon
+  zh_cn: 优惠券
+voucher:
+  en: Voucher
+  zh_cn: 兑换券
+wand:
+  en: Wand
+  zh_cn: 法杖
+stick:
+  en: Stick
+  zh_cn: 木棍
+ingot:
+  en: Ingot
+  zh_cn: 锭
+ore:
+  en: Ore
+  zh_cn: 矿石
+plank:
+  en: Plank
+  zh_cn: 木板
+bookshelf:
+  en: Bookshelf
+  zh_cn: 书架
+egg:
+  en: Egg
+  zh_cn: 蛋
+ender:
+  en: Ender
+  zh_cn: 末影
+portal:
+  en: Portal
+  zh_cn: 传送门
+island:
+  en: Island
+  zh_cn: 岛屿
+arena:
+  en: Arena
+  zh_cn: 竞技场
+chainmail:
+  en: Chainmail
+  zh_cn: 锁链甲
+totem:
+  en: Totem
+  zh_cn: 图腾
+shard:
+  en: Shard
+  zh_cn: 碎片
+fragment:
+  en: Fragment
+  zh_cn: 碎片
+dust:
+  en: Dust
+  zh_cn: 粉尘
+essence:
+  en: Essence
+  zh_cn: 精华
+soul:
+  en: Soul
+  zh_cn: 灵魂
+souls:
+  en: Souls
+  zh_cn: 灵魂
+star:
+  en: Star
+  zh_cn: 星星
+stars:
+  en: Stars
+  zh_cn: 星星
+orb:
+  en: Orb
+  zh_cn: 宝珠
+crystal:
+  en: Crystal
+  zh_cn: 水晶
+rune:
+  en: Rune
+  zh_cn: 符文
+scroll:
+  en: Scroll
+  zh_cn: 卷轴
+currency:
+  en: Currency
+  zh_cn: 货币
+bank:
+  en: Bank
+  zh_cn: 银行
+wallet:
+  en: Wallet
+  zh_cn: 钱包
+deposit:
+  en: Deposit
+  zh_cn: 存款
+withdraw:
+  en: Withdraw
+  zh_cn: 取款
+auction:
+  en: Auction
+  zh_cn: 拍卖
+market:
+  en: Market
+  zh_cn: 市场
+bazaar:
+  en: Bazaar
+  zh_cn: 集市
+order:
+  en: Order
+  zh_cn: 订单
+orders:
+  en: Orders
+  zh_cn: 订单
+history:
+  en: History
+  zh_cn: 历史
+transaction:
+  en: Transaction
+  zh_cn: 交易
+transactions:
+  en: Transactions
+  zh_cn: 交易
+battle:
+  en: Battle
+  zh_cn: 战斗
+season:
+  en: Season
+  zh_cn: 赛季
+battlepass:
+  en: Battlepass
+  zh_cn: 通行证
+"battle pass":
+  en: Battle Pass
+  zh_cn: 通行证
+"season pass":
+  en: Season Pass
+  zh_cn: 赛季通行证
+boost:
+  en: Boost
+  zh_cn: 加成
+booster:
+  en: Booster
+  zh_cn: 加成卡
+multiplier:
+  en: Multiplier
+  zh_cn: 倍率
+bonus:
+  en: Bonus
+  zh_cn: 额外奖励
+  previous-zh_cn: 奖励
+xp:
+  en: XP
+  zh_cn: 经验
+beta:
+  en: Beta
+  zh_cn: 测试版
+alpha:
+  en: Alpha
+  zh_cn: 内测版
+testing:
+  en: Testing
+  zh_cn: 测试
+details:
+  en: Details
+  zh_cn: 详情
+description:
+  en: Description
+  zh_cn: 描述
+desc:
+  en: Desc
+  zh_cn: 描述
+instructions:
+  en: Instructions
+  zh_cn: 使用说明
+  previous-zh_cn: 说明
+guide:
+  en: Guide
+  zh_cn: 指南
+tutorial:
+  en: Tutorial
+  zh_cn: 教程
+report:
+  en: Report
+  zh_cn: 举报
+bug:
+  en: Bug
+  zh_cn: 程序错误
+  previous-zh_cn: 漏洞
+bugs:
+  en: Bugs
+  zh_cn: 程序错误
+  previous-zh_cn: 漏洞
+suggestion:
+  en: Suggestion
+  zh_cn: 建议
+feedback:
+  en: Feedback
+  zh_cn: 反馈
+unlock:
+  en: Unlock
+  zh_cn: 解锁
+unlocked:
+  en: Unlocked
+  zh_cn: 已解锁
+lock:
+  en: Lock
+  zh_cn: 锁定
+locked:
+  en: Locked
+  zh_cn: 已锁定
+available:
+  en: Available
+  zh_cn: 可用
+unavailable:
+  en: Unavailable
+  zh_cn: 不可用
+coming:
+  en: Coming
+  zh_cn: 即将
+"coming soon":
+  en: Coming Soon
+  zh_cn: 即将推出
+"not available":
+  en: Not Available
+  zh_cn: 不可用
+updates:
+  en: Updates
+  zh_cn: 更新
+member:
+  en: Member
+  zh_cn: 成员
+builder:
+  en: Builder
+  zh_cn: 建筑师
+developer:
+  en: Developer
+  zh_cn: 开发者
+default:
+  en: Default
+  zh_cn: 默认
+ally:
+  en: Ally
+  zh_cn: 盟友
+war:
+  en: War
+  zh_cn: 战争
+duel:
+  en: Duel
+  zh_cn: 决斗
+plot:
+  en: Plot
+  zh_cn: 地块
+land:
+  en: Land
+  zh_cn: 土地
+build:
+  en: Build
+  zh_cn: 建造
+builds:
+  en: Builds
+  zh_cn: 建筑
+hunger:
+  en: Hunger
+  zh_cn: 饥饿
+minigame:
+  en: Minigame
+  zh_cn: 小游戏
+minigames:
+  en: Minigames
+  zh_cn: 小游戏
+tournament:
+  en: Tournament
+  zh_cn: 锦标赛
+competition:
+  en: Competition
+  zh_cn: 比赛
+debuff:
+  en: Debuff
+  zh_cn: 减益效果
+  previous-zh_cn: Debuff
+buff:
+  en: Buff
+  zh_cn: 增益效果
+  previous-zh_cn: 增益
+queue:
+  en: Queue
+  zh_cn: 队列
+queueing:
+  en: Queueing
+  zh_cn: 正在排队
+  previous-zh_cn: 匹配中
+queuing:
+  en: Queuing
+  zh_cn: 正在排队
+  previous-zh_cn: 匹配中
+ranked:
+  en: Ranked
+  zh_cn: 排位
+unranked:
+  en: Unranked
+  zh_cn: 非排位
+casual:
+  en: Casual
+  zh_cn: 休闲
+playing:
+  en: Playing
+  zh_cn: 游戏中
+searching:
+  en: Searching
+  zh_cn: 搜索中
+match:
+  en: Match
+  zh_cn: 对局
+matchmaking:
+  en: Matchmaking
+  zh_cn: 匹配
+opponent:
+  en: Opponent
+  zh_cn: 对手
+invite:
+  en: Invite
+  zh_cn: 邀请
+accept:
+  en: Accept
+  zh_cn: 接受
+decline:
+  en: Decline
+  zh_cn: 拒绝
+disband:
+  en: Disband
+  zh_cn: 解散
+status:
+  en: Status
+  zh_cn: 状态
+ready:
+  en: Ready
+  zh_cn: 已准备
+  previous-zh_cn: 准备
+loadout:
+  en: Loadout
+  zh_cn: 装备方案
+perk:
+  en: Perk
+  zh_cn: 天赋
+  previous-zh_cn: 特长
+spectator:
+  en: Spectator
+  zh_cn: 旁观者
+  previous-zh_cn: 旁观
+"leave party":
+  en: Leave Party
+  zh_cn: 离开队伍
+"party menu":
+  en: Party Menu
+  zh_cn: 组队菜单
+  previous-zh_cn: 队伍菜单
+"team menu":
+  en: Team Menu
+  zh_cn: 队伍菜单
+"in queue":
+  en: In Queue
+  zh_cn: 排队中
+  previous-zh_cn: 队列中
+"click to join":
+  en: Click to join
+  zh_cn: 点击加入
+"click to leave":
+  en: Click to leave
+  zh_cn: 点击离开
+"current party":
+  en: Current Party
+  zh_cn: 当前队伍
+"mode introduction":
+  en: Mode Introduction
+  zh_cn: 模式介绍
+
+
+# ---------- 无需翻译的英文（保留原样输出） ----------
+hungergames:
+  en: HungerGames
+  zh_cn: HungerGames
+afk:
+  en: AFK
+  zh_cn: AFK
+vip:
+  en: VIP
+  zh_cn: VIP
+mvp:
+  en: MVP
+  zh_cn: MVP
+discord:
+  en: Discord
+  zh_cn: Discord
+youtube:
+  en: YouTube
+  zh_cn: YouTube
+tiktok:
+  en: TikTok
+  zh_cn: TikTok
+twitch:
+  en: Twitch
+  zh_cn: Twitch
+twitter:
+  en: Twitter
+  zh_cn: Twitter
+mcmmo:
+  en: mcMMO
+  zh_cn: mcMMO
+essentials:
+  en: Essentials
+  zh_cn: Essentials
+worldedit:
+  en: WorldEdit
+  zh_cn: WorldEdit
+worldguard:
+  en: WorldGuard
+  zh_cn: WorldGuard
+luckperms:
+  en: LuckPerms
+  zh_cn: LuckPerms
+placeholderapi:
+  en: PlaceholderAPI
+  zh_cn: PlaceholderAPI
+citizens:
+  en: Citizens
+  zh_cn: Citizens
+multiverse:
+  en: Multiverse
+  zh_cn: Multiverse
+mythicmobs:
+  en: MythicMobs
+  zh_cn: MythicMobs
+jobs:
+  en: Jobs
+  zh_cn: Jobs
+griefprevention:
+  en: GriefPrevention
+  zh_cn: GriefPrevention
+redprotect:
+  en: RedProtect
+  zh_cn: RedProtect
+coreprotect:
+  en: CoreProtect
+  zh_cn: CoreProtect
+anticheat:
+  en: AntiCheat
+  zh_cn: AntiCheat
+nocheatplus:
+  en: NoCheatPlus
+  zh_cn: NoCheatPlus
+matrix:
+  en: Matrix
+  zh_cn: Matrix
+vulcan:
+  en: Vulcan
+  zh_cn: Vulcan
+spartan:
+  en: Spartan
+  zh_cn: Spartan
+forge:
+  en: Forge
+  zh_cn: Forge
+fabric:
+  en: Fabric
+  zh_cn: Fabric
+spigot:
+  en: Spigot
+  zh_cn: Spigot
+bukkit:
+  en: Bukkit
+  zh_cn: Bukkit
+bungeecord:
+  en: BungeeCord
+  zh_cn: BungeeCord
+velocity:
+  en: Velocity
+  zh_cn: Velocity
+waterfall:
+  en: Waterfall
+  zh_cn: Waterfall
+purpur:
+  en: Purpur
+  zh_cn: Purpur
+folia:
+  en: Folia
+  zh_cn: Folia
+mohist:
+  en: Mohist
+  zh_cn: Mohist
+arclight:
+  en: Arclight
+  zh_cn: Arclight
+optifine:
+  en: OptiFine
+  zh_cn: OptiFine
+sodium:
+  en: Sodium
+  zh_cn: Sodium
+iris:
+  en: Iris
+  zh_cn: Iris
+lunar:
+  en: Lunar
+  zh_cn: Lunar
+badlion:
+  en: Badlion
+  zh_cn: Badlion
+labymod:
+  en: LabyMod
+  zh_cn: LabyMod
+
+# ---------- Hypixel Duels 模式名称（保留英文） ----------
+uhc:
+  en: UHC
+  zh_cn: UHC
+megawalls:
+  en: MegaWalls
+  zh_cn: MegaWalls
+classic:
+  en: Classic
+  zh_cn: Classic
+nodebuff:
+  en: NoDebuff
+  zh_cn: NoDebuff
+combo:
+  en: Combo
+  zh_cn: Combo
+sumo:
+  en: Sumo
+  zh_cn: Sumo
+blitz:
+  en: Blitz
+  zh_cn: Blitz
+bowspleef:
+  en: Bow Spleef
+  zh_cn: Bow Spleef
+bridge:
+  en: The Bridge
+  zh_cn: The Bridge
+boxing:
+  en: Boxing
+  zh_cn: Boxing
+bedrush:
+  en: Bed Rush
+  zh_cn: Bed Rush
+spleef:
+  en: Spleef
+  zh_cn: Spleef
+
+# ---------- 其他常见界面词 ----------
+bot:
+  en: Bot
+  zh_cn: 机器人
+bots:
+  en: Bots
+  zh_cn: 机器人
+board:
+  en: Board
+  zh_cn: 面板
+boards:
+  en: Boards
+  zh_cn: 面板
+pattern:
+  en: Pattern
+  zh_cn: 图案
+  previous-zh_cn: 模式
+patterns:
+  en: Patterns
+  zh_cn: 图案
+  previous-zh_cn: 模式
+difficulty:
+  en: Difficulty
+  zh_cn: 难度
+defeated:
+  en: Defeated
+  zh_cn: 击败了
+  previous-zh_cn: 击败
+"you defeated":
+  en: You defeated
+  zh_cn: 你击败了
+
+# ---------- 游戏提示 / 战斗 / 菜单 / 矿区 ----------
+"player name":
+  en: Player name
+  zh_cn: 玩家名
+"player id":
+  en: Player ID
+  zh_cn: 玩家 ID
+"username":
+  en: Username
+  zh_cn: 用户名
+"joined the server":
+  en: Joined the server
+  zh_cn: 加入了服务器
+"left the server":
+  en: Left the server
+  zh_cn: 离开了服务器
+"joined the lobby":
+  en: Joined the lobby
+  zh_cn: 进入了大厅
+"left the lobby":
+  en: Left the lobby
+  zh_cn: 离开了大厅
+"you killed":
+  en: You killed
+  zh_cn: 你击杀了
+"was killed by":
+  en: Was killed by
+  zh_cn: 阵亡，击杀者：
+"was slain by":
+  en: Was slain by
+  zh_cn: 阵亡，击杀者：
+"you were slain by":
+  en: You were slain by
+  zh_cn: 击杀你的玩家：
+"you have been killed by":
+  en: You have been killed by
+  zh_cn: 击杀你的玩家：
+"you have killed":
+  en: You have killed
+  zh_cn: 你已击杀
+  previous-zh_cn: 你击杀了
+"final kill":
+  en: Final kill
+  zh_cn: 最终击杀
+"final kills":
+  en: Final kills
+  zh_cn: 最终击杀数
+"kill streak":
+  en: Kill streak
+  zh_cn: 连杀数
+"win streak":
+  en: Win streak
+  zh_cn: 连胜场次
+"games played":
+  en: Games played
+  zh_cn: 对局场次
+  previous-zh_cn: 已进行的对局
+"players online":
+  en: Players online
+  zh_cn: 在线玩家
+"players remaining":
+  en: Players remaining
+  zh_cn: 剩余玩家
+"players left":
+  en: Players left
+  zh_cn: 剩余玩家
+"time left":
+  en: Time left
+  zh_cn: 剩余时间
+"time remaining":
+  en: Time remaining
+  zh_cn: 剩余时间
+"game over":
+  en: Game over
+  zh_cn: 游戏结束
+"game mode":
+  en: Game mode
+  zh_cn: 游戏模式
+"spectator mode":
+  en: Spectator mode
+  zh_cn: 旁观模式
+"survival mode":
+  en: Survival mode
+  zh_cn: 生存模式
+"creative mode":
+  en: Creative mode
+  zh_cn: 创造模式
+"adventure mode":
+  en: Adventure mode
+  zh_cn: 冒险模式
+"you won":
+  en: You won
+  zh_cn: 你赢了
+"you lost":
+  en: You lost
+  zh_cn: 你输了
+"you have no permission":
+  en: You have no permission
+  zh_cn: 你没有权限
+"you do not have permission to use this command":
+  en: You do not have permission to use this command
+  zh_cn: 你没有权限使用此命令
+"your inventory is full":
+  en: Your inventory is full
+  zh_cn: 你的背包已满
+"your balance":
+  en: Your balance
+  zh_cn: 你的余额
+"insufficient funds":
+  en: Insufficient funds
+  zh_cn: 余额不足
+"left click to buy":
+  en: Left click to buy
+  zh_cn: 左键购买
+"right click to sell":
+  en: Right click to sell
+  zh_cn: 右键出售
+"right click to open":
+  en: Right click to open
+  zh_cn: 右键打开
+"click to view":
+  en: Click to view
+  zh_cn: 点击查看
+"click to continue":
+  en: Click to continue
+  zh_cn: 点击继续
+"click to return":
+  en: Click to return
+  zh_cn: 点击返回
+"click to go back":
+  en: Click to go back
+  zh_cn: 点击返回上一级
+  previous-zh_cn: 点击返回
+"click to upgrade":
+  en: Click to upgrade
+  zh_cn: 点击升级
+"name tag":
+  en: Name tag
+  zh_cn: 命名牌
+"potion of swiftness":
+  en: Potion of swiftness
+  zh_cn: 迅捷药水
+"ender chest":
+  en: Ender chest
+  zh_cn: 末影箱
+"resource pack":
+  en: Resource pack
+  zh_cn: 资源包
+"server owner":
+  en: Server owner
+  zh_cn: 服主
+"party leader":
+  en: Party leader
+  zh_cn: 队长
+"prison":
+  en: Prison
+  zh_cn: 监狱
+"mine":
+  en: Mine
+  zh_cn: 矿区
+"mines":
+  en: Mines
+  zh_cn: 矿区
+"mine reset":
+  en: Mine reset
+  zh_cn: 矿区重置
+"blocks mined":
+  en: Blocks mined
+  zh_cn: 已挖掘方块数
+"mining":
+  en: Mining
+  zh_cn: 挖矿
+"rank up":
+  en: Rank up
+  zh_cn: 晋级
+"next rank":
+  en: Next rank
+  zh_cn: 下一等级
+"current rank":
+  en: Current rank
+  zh_cn: 当前等级
+"sell all":
+  en: Sell all
+  zh_cn: 全部出售
+
+# ---------- 服务器连接 / 登录 / 注册 ----------
+"server list":
+  en: Server List
+  zh_cn: 服务器列表
+"connecting to":
+  en: Connecting to
+  zh_cn: 正在连接
+"connecting to the server":
+  en: Connecting to the server
+  zh_cn: 正在连接服务器
+"failed to connect to the server":
+  en: Failed to connect to the server
+  zh_cn: 连接服务器失败
+"disconnect":
+  en: Disconnect
+  zh_cn: 断开连接
+"you have been disconnected":
+  en: You have been disconnected
+  zh_cn: 你已断开连接
+"connection lost":
+  en: Connection lost
+  zh_cn: 连接中断
+"connection timed out":
+  en: Connection timed out
+  zh_cn: 连接超时
+"disconnected from server":
+  en: Disconnected from server
+  zh_cn: 已断开与服务器的连接
+"the server is full":
+  en: The server is full
+  zh_cn: 该服务器已满
+"the server is restarting":
+  en: The server is restarting
+  zh_cn: 该服务器正在重启
+"you are already connected to this server":
+  en: You are already connected to this server
+  zh_cn: 你已连接到此服务器
+"server is offline":
+  en: Server is offline
+  zh_cn: 服务器已离线
+"server is under maintenance":
+  en: Server is under maintenance
+  zh_cn: 服务器正在维护
+"please reconnect":
+  en: Please reconnect
+  zh_cn: 请重新连接
+"your session has expired":
+  en: Your session has expired
+  zh_cn: 你的登录会话已过期
+"invalid session":
+  en: Invalid session
+  zh_cn: 会话无效
+"failed to verify username":
+  en: Failed to verify username
+  zh_cn: 无法验证用户名
+"log in":
+  en: Log in
+  zh_cn: 登录账号
+"log out":
+  en: Log out
+  zh_cn: 退出账号
+"log in to the server":
+  en: Log in to the server
+  zh_cn: 登录服务器
+"logging in":
+  en: Logging in
+  zh_cn: 正在登录
+"logged out":
+  en: Logged out
+  zh_cn: 已退出登录
+"last login":
+  en: Last login
+  zh_cn: 上次登录时间
+"login successful":
+  en: Login successful
+  zh_cn: 登录成功
+"login failed":
+  en: Login failed
+  zh_cn: 登录失败
+"failed to login":
+  en: Failed to login
+  zh_cn: 无法登录
+"login timeout":
+  en: Login timeout
+  zh_cn: 登录超时
+"registration successful":
+  en: Registration successful
+  zh_cn: 注册成功
+"registration failed":
+  en: Registration failed
+  zh_cn: 注册失败
+"successfully logged in":
+  en: Successfully logged in
+  zh_cn: 已成功登录
+"successfully registered":
+  en: Successfully registered
+  zh_cn: 已成功注册
+"you have successfully logged in":
+  en: You have successfully logged in
+  zh_cn: 你已成功登录
+"you have successfully registered":
+  en: You have successfully registered
+  zh_cn: 你已成功注册
+"please login":
+  en: Please login
+  zh_cn: 请先登录
+"please log in":
+  en: Please log in
+  zh_cn: 请登录
+"please register":
+  en: Please register
+  zh_cn: 请注册
+"please login using":
+  en: Please login using
+  zh_cn: 登录请使用
+"please register using":
+  en: Please register using
+  zh_cn: 注册请使用
+"please register to the server with the command":
+  en: Please register to the server with the command
+  zh_cn: 请使用以下命令在本服注册
+"please login with the command":
+  en: Please login with the command
+  zh_cn: 请使用以下命令登录
+"please register with the command":
+  en: Please register with the command
+  zh_cn: 请使用以下命令注册
+"you must be logged in":
+  en: You must be logged in
+  zh_cn: 你必须先登录
+"you are not logged in":
+  en: You are not logged in
+  zh_cn: 你尚未登录
+"you are already logged in":
+  en: You are already logged in
+  zh_cn: 你已经登录了
+"you are not registered":
+  en: You are not registered
+  zh_cn: 你尚未注册
+"you are already registered":
+  en: You are already registered
+  zh_cn: 你已经注册过了
+"password":
+  en: Password
+  zh_cn: 密码
+"wrong password":
+  en: Wrong password
+  zh_cn: 密码错误
+"incorrect password":
+  en: Incorrect password
+  zh_cn: 密码不正确
+"invalid password":
+  en: Invalid password
+  zh_cn: 无效密码
+"change password":
+  en: Change password
+  zh_cn: 修改密码
+"confirm password":
+  en: Confirm password
+  zh_cn: 确认密码
+"passwords do not match":
+  en: Passwords do not match
+  zh_cn: 两次输入的密码不一致
+"password changed successfully":
+  en: Password changed successfully
+  zh_cn: 密码修改成功
+"please try again":
+  en: Please try again
+  zh_cn: 请重试
+"please use the command":
+  en: Please use the command
+  zh_cn: 请使用命令
+"this command is on cooldown":
+  en: This command is on cooldown
+  zh_cn: 此命令正在冷却中
+"you must be a player to use this command":
+  en: You must be a player to use this command
+  zh_cn: 只有玩家才能使用此命令
+"you do not have permission to do this":
+  en: You do not have permission to do this
+  zh_cn: 你没有权限执行此操作
+"you cannot use this command":
+  en: You cannot use this command
+  zh_cn: 你无法使用此命令
+
+# ---------- 大厅 / 排队 / 倒计时 ----------
+"join the game":
+  en: Join the game
+  zh_cn: 加入游戏
+"leave the game":
+  en: Leave the game
+  zh_cn: 离开游戏
+"has joined the game":
+  en: Has joined the game
+  zh_cn: 已加入游戏
+"has left the game":
+  en: Has left the game
+  zh_cn: 已离开游戏
+"has joined the server":
+  en: Has joined the server
+  zh_cn: 已加入服务器
+"has left the server":
+  en: Has left the server
+  zh_cn: 已离开服务器
+"you have joined the game":
+  en: You have joined the game
+  zh_cn: 你已加入游戏
+"you have left the game":
+  en: You have left the game
+  zh_cn: 你已离开游戏
+"you have joined the server":
+  en: You have joined the server
+  zh_cn: 你已进入服务器
+"you have left the server":
+  en: You have left the server
+  zh_cn: 你已离开服务器
+"return to game":
+  en: Return to game
+  zh_cn: 返回游戏
+"main lobby":
+  en: Main Lobby
+  zh_cn: 主大厅
+"lobby selector":
+  en: Lobby Selector
+  zh_cn: 大厅选择器
+"game selector":
+  en: Game Selector
+  zh_cn: 游戏选择器
+"return to lobby":
+  en: Return to lobby
+  zh_cn: 返回游戏大厅
+"return to the lobby":
+  en: Return to the lobby
+  zh_cn: 返回大厅
+"back to lobby":
+  en: Back to lobby
+  zh_cn: 回到大厅
+"teleporting to":
+  en: Teleporting to
+  zh_cn: 正在传送至
+"you have been teleported to":
+  en: You have been teleported to
+  zh_cn: 你已被传送至
+"join the queue":
+  en: Join the queue
+  zh_cn: 开始排队
+"leave the queue":
+  en: Leave the queue
+  zh_cn: 取消排队
+"joined the queue":
+  en: Joined the queue
+  zh_cn: 加入了队列
+"left the queue":
+  en: Left the queue
+  zh_cn: 离开了队列
+"you joined the queue":
+  en: You joined the queue
+  zh_cn: 你已加入队列
+"you have joined the queue":
+  en: You have joined the queue
+  zh_cn: 你已开始排队
+"you left the queue":
+  en: You left the queue
+  zh_cn: 你离开了队列
+"you have left the queue":
+  en: You have left the queue
+  zh_cn: 你已取消排队
+"you are in queue":
+  en: You are in queue
+  zh_cn: 你正在排队
+"you are in the queue":
+  en: You are in the queue
+  zh_cn: 你已在队列中
+"you are already in queue":
+  en: You are already in queue
+  zh_cn: 你已经在排队了
+"you are already in the queue":
+  en: You are already in the queue
+  zh_cn: 你已在该队列中
+"you are not in queue":
+  en: You are not in queue
+  zh_cn: 你目前没有排队
+"you are not in a queue":
+  en: You are not in a queue
+  zh_cn: 你未加入任何队列
+"you are not in the queue":
+  en: You are not in the queue
+  zh_cn: 你不在该队列中
+"queue is full":
+  en: Queue is full
+  zh_cn: 队列已满
+"waiting in queue":
+  en: Waiting in queue
+  zh_cn: 正在排队等候
+"queue position":
+  en: Queue position
+  zh_cn: 队列位置
+"position in queue":
+  en: Position in queue
+  zh_cn: 排队位置
+"position in the queue":
+  en: Position in the queue
+  zh_cn: 在队列中的位置
+"your position in the queue":
+  en: Your position in the queue
+  zh_cn: 你在队列中的位置
+"queue time":
+  en: Queue time
+  zh_cn: 排队时长
+"time in queue":
+  en: Time in queue
+  zh_cn: 已排队时长
+"estimated wait time":
+  en: Estimated wait time
+  zh_cn: 预计等待时间
+"waiting for players":
+  en: Waiting for players
+  zh_cn: 等待玩家加入
+"waiting for more players":
+  en: Waiting for more players
+  zh_cn: 等待更多玩家加入
+"not enough players":
+  en: Not enough players
+  zh_cn: 玩家人数不足
+"the game starts in":
+  en: The game starts in
+  zh_cn: 距离游戏开始还有
+"the game has started":
+  en: The game has started
+  zh_cn: 游戏已开始
+"the game has ended":
+  en: The game has ended
+  zh_cn: 游戏已结束
+"the game will start in":
+  en: The game will start in
+  zh_cn: 距游戏开始还剩
+"game starts in":
+  en: Game starts in
+  zh_cn: 游戏开始倒计时
+"game ends in":
+  en: Game ends in
+  zh_cn: 游戏结束倒计时
+"starting in":
+  en: Starting in
+  zh_cn: 开始倒计时
+"match found":
+  en: Match found
+  zh_cn: 已找到对局
+"players needed":
+  en: Players needed
+  zh_cn: 所需玩家数
+"players alive":
+  en: Players alive
+  zh_cn: 存活玩家数
+"play again":
+  en: Play again
+  zh_cn: 再玩一局
+"spectate game":
+  en: Spectate game
+  zh_cn: 旁观游戏
+
+# ---------- 击杀消息 / 战绩 / 通用属性 ----------
+"pit":
+  en: Pit
+  zh_cn: 天坑
+"the pit":
+  en: The Pit
+  zh_cn: 天坑乱斗
+"killer":
+  en: Killer
+  zh_cn: 击杀者
+"victim":
+  en: Victim
+  zh_cn: 阵亡者
+"assist":
+  en: Assist
+  zh_cn: 助攻
+"bounty":
+  en: Bounty
+  zh_cn: 悬赏金
+"kill assist":
+  en: Kill assist
+  zh_cn: 协助击杀
+"kill reward":
+  en: Kill reward
+  zh_cn: 击杀奖励
+"kill message":
+  en: Kill message
+  zh_cn: 击杀消息
+"death message":
+  en: Death message
+  zh_cn: 死亡消息
+"killed by":
+  en: Killed by
+  zh_cn: 死于
+"you were killed":
+  en: You were killed
+  zh_cn: 你被击杀了
+"you have been killed":
+  en: You have been killed
+  zh_cn: 你已被击杀
+"you have been slain by":
+  en: You have been slain by
+  zh_cn: 将你击杀的是：
+"was shot by":
+  en: Was shot by
+  zh_cn: 阵亡，射杀者：
+"you were shot by":
+  en: You were shot by
+  zh_cn: 射杀你的是：
+"was defeated by":
+  en: Was defeated by
+  zh_cn: 战败，获胜者：
+"you were defeated by":
+  en: You were defeated by
+  zh_cn: 击败你的是：
+"you were eliminated":
+  en: You were eliminated
+  zh_cn: 你被淘汰了
+"you have respawned":
+  en: You have respawned
+  zh_cn: 你已重生
+"respawn point":
+  en: Respawn point
+  zh_cn: 重生点
+"back to spawn":
+  en: Back to spawn
+  zh_cn: 返回出生点
+"total kills":
+  en: Total kills
+  zh_cn: 总击杀数
+"total deaths":
+  en: Total deaths
+  zh_cn: 总死亡次数
+"total assists":
+  en: Total assists
+  zh_cn: 总助攻数
+"total wins":
+  en: Total wins
+  zh_cn: 总胜场数
+"player kills":
+  en: Player kills
+  zh_cn: 玩家击杀数
+"mob kills":
+  en: Mob kills
+  zh_cn: 生物击杀数
+"current kill streak":
+  en: Current kill streak
+  zh_cn: 当前连杀数
+"current win streak":
+  en: Current win streak
+  zh_cn: 当前连胜场次
+"personal best":
+  en: Personal best
+  zh_cn: 个人最佳纪录
+"your stats":
+  en: Your stats
+  zh_cn: 你的统计数据
+"game statistics":
+  en: Game statistics
+  zh_cn: 游戏统计数据
+"attack damage":
+  en: Attack damage
+  zh_cn: 攻击伤害
+"movement speed":
+  en: Movement speed
+  zh_cn: 移动速度
+"max health":
+  en: Max health
+  zh_cn: 最大生命值
+"health regeneration":
+  en: Health regeneration
+  zh_cn: 生命恢复
+"knockback resistance":
+  en: Knockback resistance
+  zh_cn: 击退抗性
+"fire damage":
+  en: Fire damage
+  zh_cn: 火焰伤害
+"explosion damage":
+  en: Explosion damage
+  zh_cn: 爆炸伤害
+"critical damage":
+  en: Critical damage
+  zh_cn: 暴击伤害
+
+# ---------- 商店 / 支付 / 奖励 ----------
+"are you sure":
+  en: Are you sure
+  zh_cn: 你确定吗
+"are you sure you want to":
+  en: Are you sure you want to
+  zh_cn: 你确定要
+"purchase":
+  en: Purchase
+  zh_cn: 购买
+"purchased":
+  en: Purchased
+  zh_cn: 已购入
+"you purchased":
+  en: You purchased
+  zh_cn: 你成功购买了
+"you have purchased":
+  en: You have purchased
+  zh_cn: 你已购买
+"you successfully purchased":
+  en: You successfully purchased
+  zh_cn: 你已成功购买
+"you have sold":
+  en: You have sold
+  zh_cn: 你已出售
+"you have earned":
+  en: You have earned
+  zh_cn: 你已获得
+"you have paid":
+  en: You have paid
+  zh_cn: 你已支付
+"you spent":
+  en: You spent
+  zh_cn: 你花费了
+"your balance is":
+  en: Your balance is
+  zh_cn: 你的余额为
+"not enough money to buy this item":
+  en: Not enough money to buy this item
+  zh_cn: 资金不足，无法购买此物品
+"not enough coins":
+  en: Not enough coins
+  zh_cn: 金币不足
+"not enough points":
+  en: Not enough points
+  zh_cn: 点数不足
+"not enough gems":
+  en: Not enough gems
+  zh_cn: 宝石不足
+"you do not have enough money":
+  en: You do not have enough money
+  zh_cn: 你的资金不足
+"you do not have enough coins":
+  en: You do not have enough coins
+  zh_cn: 你的金币不足
+"you do not have enough money to buy":
+  en: You do not have enough money to buy
+  zh_cn: 你没有足够的钱购买
+"you do not have enough coins to buy":
+  en: You do not have enough coins to buy
+  zh_cn: 你没有足够的金币购买
+"you do not have enough money to purchase":
+  en: You do not have enough money to purchase
+  zh_cn: 你的资金不足以购买
+"you do not have enough coins to purchase":
+  en: You do not have enough coins to purchase
+  zh_cn: 你的金币不足以购买
+"you cannot afford this item":
+  en: You cannot afford this item
+  zh_cn: 你的余额不足以购买此物品
+"you already own this item":
+  en: You already own this item
+  zh_cn: 你已经拥有此物品
+"you already have this item":
+  en: You already have this item
+  zh_cn: 你已有此物品
+"are you sure you want to buy":
+  en: Are you sure you want to buy
+  zh_cn: 确定要购买
+"are you sure you want to purchase":
+  en: Are you sure you want to purchase
+  zh_cn: 确定要购入
+"cancel purchase":
+  en: Cancel purchase
+  zh_cn: 取消购买
+"purchase limit":
+  en: Purchase limit
+  zh_cn: 限购数量
+"purchase history":
+  en: Purchase history
+  zh_cn: 购买记录
+"item price":
+  en: Item price
+  zh_cn: 物品价格
+"unit price":
+  en: Unit price
+  zh_cn: 每件价格
+"total cost":
+  en: Total cost
+  zh_cn: 总花费
+"original price":
+  en: Original price
+  zh_cn: 原价
+"discounted price":
+  en: Discounted price
+  zh_cn: 折后价
+"selling price":
+  en: Selling price
+  zh_cn: 售价
+"not for sale":
+  en: Not for sale
+  zh_cn: 非卖品
+"payment successful":
+  en: Payment successful
+  zh_cn: 支付成功
+"trade request":
+  en: Trade request
+  zh_cn: 交易请求
+"trade completed":
+  en: Trade completed
+  zh_cn: 交易完成
+"trade cancelled":
+  en: Trade cancelled
+  zh_cn: 交易已取消
+"claim reward":
+  en: Claim reward
+  zh_cn: 领取奖励
+"claim all rewards":
+  en: Claim all rewards
+  zh_cn: 领取全部奖励
+"collect rewards":
+  en: Collect rewards
+  zh_cn: 收取奖励
+"already claimed":
+  en: Already claimed
+  zh_cn: 已领取过
+"you have already claimed this reward":
+  en: You have already claimed this reward
+  zh_cn: 你已领取过此奖励
+"next reward":
+  en: Next reward
+  zh_cn: 下一份奖励
+"weekly rewards":
+  en: Weekly rewards
+  zh_cn: 每周奖励
+"login reward":
+  en: Login reward
+  zh_cn: 登录奖励
+"daily login":
+  en: Daily login
+  zh_cn: 每日登录
+"experience points":
+  en: Experience points
+  zh_cn: 经验值
+"experience level":
+  en: Experience level
+  zh_cn: 经验等级
+"next level":
+  en: Next level
+  zh_cn: 下一级
+"you leveled up":
+  en: You leveled up
+  zh_cn: 你升级了
+
+# ---------- 菜单导航 / 鼠标操作 / 背包 ----------
+"language settings":
+  en: Language settings
+  zh_cn: 语言设置
+"player settings":
+  en: Player settings
+  zh_cn: 玩家设置
+"privacy settings":
+  en: Privacy settings
+  zh_cn: 隐私设置
+"game settings":
+  en: Game settings
+  zh_cn: 游戏设置
+"sound settings":
+  en: Sound settings
+  zh_cn: 音效设置
+"chat settings":
+  en: Chat settings
+  zh_cn: 聊天设置
+"previous menu":
+  en: Previous menu
+  zh_cn: 上级菜单
+"back to main menu":
+  en: Back to main menu
+  zh_cn: 返回主菜单
+"back to the main menu":
+  en: Back to the main menu
+  zh_cn: 回到主菜单
+"close menu":
+  en: Close menu
+  zh_cn: 关闭菜单
+"go back":
+  en: Go back
+  zh_cn: 返回上一级
+"current page":
+  en: Current page
+  zh_cn: 当前页
+"first page":
+  en: First page
+  zh_cn: 首页
+"last page":
+  en: Last page
+  zh_cn: 末页
+"search results":
+  en: Search results
+  zh_cn: 搜索结果
+"no results found":
+  en: No results found
+  zh_cn: 未找到结果
+"click to confirm":
+  en: Click to confirm
+  zh_cn: 点击确认
+"click to cancel":
+  en: Click to cancel
+  zh_cn: 点击取消
+"click to enable":
+  en: Click to enable
+  zh_cn: 点击启用
+"click to disable":
+  en: Click to disable
+  zh_cn: 点击禁用
+"click to equip":
+  en: Click to equip
+  zh_cn: 点击装备
+"click to unequip":
+  en: Click to unequip
+  zh_cn: 点击卸下
+"click to unlock":
+  en: Click to unlock
+  zh_cn: 点击解锁
+"click to preview":
+  en: Click to preview
+  zh_cn: 点击预览
+"click to view details":
+  en: Click to view details
+  zh_cn: 点击查看详情
+"click to claim rewards":
+  en: Click to claim rewards
+  zh_cn: 点击领取奖励
+"click to join the game":
+  en: Click to join the game
+  zh_cn: 点击加入游戏
+"click to leave the game":
+  en: Click to leave the game
+  zh_cn: 点击离开游戏
+"click to join the queue":
+  en: Click to join the queue
+  zh_cn: 点击加入队列
+"click to leave the queue":
+  en: Click to leave the queue
+  zh_cn: 点击离开队列
+"click to return to the lobby":
+  en: Click to return to the lobby
+  zh_cn: 点击返回大厅
+"click to play again":
+  en: Click to play again
+  zh_cn: 点击再玩一局
+"left click to sell":
+  en: Left click to sell
+  zh_cn: 左键出售
+"right click to buy":
+  en: Right click to buy
+  zh_cn: 右键购买
+"left click to select":
+  en: Left click to select
+  zh_cn: 左键选择
+"left click to open":
+  en: Left click to open
+  zh_cn: 左键打开
+"right click to use":
+  en: Right click to use
+  zh_cn: 右键使用
+"right click to preview":
+  en: Right click to preview
+  zh_cn: 右键预览
+"right click to view":
+  en: Right click to view
+  zh_cn: 右键查看
+"shift click to buy":
+  en: Shift click to buy
+  zh_cn: 按住 Shift 点击购买
+"shift click to sell":
+  en: Shift click to sell
+  zh_cn: 按住 Shift 点击出售
+"middle click":
+  en: Middle click
+  zh_cn: 中键点击
+"double click":
+  en: Double click
+  zh_cn: 双击
+"click to drop":
+  en: Click to drop
+  zh_cn: 点击丢弃
+"player inventory":
+  en: Player inventory
+  zh_cn: 玩家背包
+"inventory space":
+  en: Inventory space
+  zh_cn: 背包空间
+"empty slot":
+  en: Empty slot
+  zh_cn: 空栏位
+"free slots":
+  en: Free slots
+  zh_cn: 空闲栏位
+"not enough space":
+  en: Not enough space
+  zh_cn: 空间不足
+"not enough space in your inventory":
+  en: Not enough space in your inventory
+  zh_cn: 你的背包空间不足
+"this item":
+  en: This item
+  zh_cn: 此物品
+"item name":
+  en: Item name
+  zh_cn: 物品名称
+"item lore":
+  en: Item lore
+  zh_cn: 物品说明
+"item rarity":
+  en: Item rarity
+  zh_cn: 物品稀有度
+"durability":
+  en: Durability
+  zh_cn: 耐久度
+"unbreakable":
+  en: Unbreakable
+  zh_cn: 无法破坏
+"you picked up":
+  en: You picked up
+  zh_cn: 你拾取了
+"you dropped":
+  en: You dropped
+  zh_cn: 你丢弃了
+"mined":
+  en: Mined
+  zh_cn: 已挖掘
+"you mined":
+  en: You mined
+  zh_cn: 你挖掘了
+"you have mined":
+  en: You have mined
+  zh_cn: 你已挖掘
+"blocks broken":
+  en: Blocks broken
+  zh_cn: 已破坏方块数
+"blocks placed":
+  en: Blocks placed
+  zh_cn: 已放置方块数
+
+# ---------- 常用武器 / 工具 / 护甲 ----------
+"wooden sword":
+  en: Wooden Sword
+  zh_cn: 木剑
+"stone sword":
+  en: Stone Sword
+  zh_cn: 石剑
+"iron sword":
+  en: Iron Sword
+  zh_cn: 铁剑
+"golden sword":
+  en: Golden Sword
+  zh_cn: 金剑
+"diamond sword":
+  en: Diamond Sword
+  zh_cn: 钻石剑
+"wooden pickaxe":
+  en: Wooden Pickaxe
+  zh_cn: 木镐
+"stone pickaxe":
+  en: Stone Pickaxe
+  zh_cn: 石镐
+"iron pickaxe":
+  en: Iron Pickaxe
+  zh_cn: 铁镐
+"golden pickaxe":
+  en: Golden Pickaxe
+  zh_cn: 金镐
+"diamond pickaxe":
+  en: Diamond Pickaxe
+  zh_cn: 钻石镐
+"wooden axe":
+  en: Wooden Axe
+  zh_cn: 木斧
+"stone axe":
+  en: Stone Axe
+  zh_cn: 石斧
+"iron axe":
+  en: Iron Axe
+  zh_cn: 铁斧
+"golden axe":
+  en: Golden Axe
+  zh_cn: 金斧
+"diamond axe":
+  en: Diamond Axe
+  zh_cn: 钻石斧
+"wooden shovel":
+  en: Wooden Shovel
+  zh_cn: 木锹
+"stone shovel":
+  en: Stone Shovel
+  zh_cn: 石锹
+"iron shovel":
+  en: Iron Shovel
+  zh_cn: 铁锹
+"golden shovel":
+  en: Golden Shovel
+  zh_cn: 金锹
+"diamond shovel":
+  en: Diamond Shovel
+  zh_cn: 钻石锹
+"wooden hoe":
+  en: Wooden Hoe
+  zh_cn: 木锄
+"stone hoe":
+  en: Stone Hoe
+  zh_cn: 石锄
+"iron hoe":
+  en: Iron Hoe
+  zh_cn: 铁锄
+"golden hoe":
+  en: Golden Hoe
+  zh_cn: 金锄
+"diamond hoe":
+  en: Diamond Hoe
+  zh_cn: 钻石锄
+"leather cap":
+  en: Leather Cap
+  zh_cn: 皮革帽子
+"leather tunic":
+  en: Leather Tunic
+  zh_cn: 皮革外套
+"leather pants":
+  en: Leather Pants
+  zh_cn: 皮革裤子
+"leather boots":
+  en: Leather Boots
+  zh_cn: 皮革靴子
+"chainmail helmet":
+  en: Chainmail Helmet
+  zh_cn: 锁链头盔
+"chainmail chestplate":
+  en: Chainmail Chestplate
+  zh_cn: 锁链胸甲
+"chainmail leggings":
+  en: Chainmail Leggings
+  zh_cn: 锁链护腿
+"chainmail boots":
+  en: Chainmail Boots
+  zh_cn: 锁链靴子
+"iron helmet":
+  en: Iron Helmet
+  zh_cn: 铁头盔
+"iron chestplate":
+  en: Iron Chestplate
+  zh_cn: 铁胸甲
+"iron leggings":
+  en: Iron Leggings
+  zh_cn: 铁护腿
+"iron boots":
+  en: Iron Boots
+  zh_cn: 铁靴子
+"golden helmet":
+  en: Golden Helmet
+  zh_cn: 金头盔
+"golden chestplate":
+  en: Golden Chestplate
+  zh_cn: 金胸甲
+"golden leggings":
+  en: Golden Leggings
+  zh_cn: 金护腿
+"golden boots":
+  en: Golden Boots
+  zh_cn: 金靴子
+"diamond helmet":
+  en: Diamond Helmet
+  zh_cn: 钻石头盔
+"diamond chestplate":
+  en: Diamond Chestplate
+  zh_cn: 钻石胸甲
+"diamond leggings":
+  en: Diamond Leggings
+  zh_cn: 钻石护腿
+"diamond boots":
+  en: Diamond Boots
+  zh_cn: 钻石靴子
+
+# ---------- 矿石 / 方块 / 容器与装饰 ----------
+"charcoal":
+  en: Charcoal
+  zh_cn: 木炭
+"coal ore":
+  en: Coal Ore
+  zh_cn: 煤矿石
+"iron ore":
+  en: Iron Ore
+  zh_cn: 铁矿石
+"gold ore":
+  en: Gold Ore
+  zh_cn: 金矿石
+"diamond ore":
+  en: Diamond Ore
+  zh_cn: 钻石矿石
+"emerald ore":
+  en: Emerald Ore
+  zh_cn: 绿宝石矿石
+"redstone ore":
+  en: Redstone Ore
+  zh_cn: 红石矿石
+"lapis lazuli ore":
+  en: Lapis Lazuli Ore
+  zh_cn: 青金石矿石
+"nether quartz ore":
+  en: Nether Quartz Ore
+  zh_cn: 下界石英矿石
+"block of coal":
+  en: Block of Coal
+  zh_cn: 煤炭块
+"block of iron":
+  en: Block of Iron
+  zh_cn: 铁块
+"block of gold":
+  en: Block of Gold
+  zh_cn: 金块
+"block of diamond":
+  en: Block of Diamond
+  zh_cn: 钻石块
+"block of emerald":
+  en: Block of Emerald
+  zh_cn: 绿宝石块
+"block of redstone":
+  en: Block of Redstone
+  zh_cn: 红石块
+"block of quartz":
+  en: Block of Quartz
+  zh_cn: 石英块
+"lapis lazuli block":
+  en: Lapis Lazuli Block
+  zh_cn: 青金石块
+"gold nugget":
+  en: Gold Nugget
+  zh_cn: 金粒
+"nether quartz":
+  en: Nether Quartz
+  zh_cn: 下界石英
+"glowstone dust":
+  en: Glowstone Dust
+  zh_cn: 荧石粉
+"redstone torch":
+  en: Redstone Torch
+  zh_cn: 红石火把
+"redstone lamp":
+  en: Redstone Lamp
+  zh_cn: 红石灯
+"grass block":
+  en: Grass Block
+  zh_cn: 草方块
+"bedrock":
+  en: Bedrock
+  zh_cn: 基岩
+"gravel":
+  en: Gravel
+  zh_cn: 沙砾
+"sandstone":
+  en: Sandstone
+  zh_cn: 砂岩
+"stone slab":
+  en: Stone Slab
+  zh_cn: 石台阶
+"stone button":
+  en: Stone Button
+  zh_cn: 石质按钮
+"wooden button":
+  en: Wooden Button
+  zh_cn: 木质按钮
+"stone pressure plate":
+  en: Stone Pressure Plate
+  zh_cn: 石质压力板
+"wooden pressure plate":
+  en: Wooden Pressure Plate
+  zh_cn: 木质压力板
+"iron bars":
+  en: Iron Bars
+  zh_cn: 铁栏杆
+"glass pane":
+  en: Glass Pane
+  zh_cn: 玻璃板
+"stained glass":
+  en: Stained Glass
+  zh_cn: 染色玻璃
+"stained glass pane":
+  en: Stained Glass Pane
+  zh_cn: 染色玻璃板
+"black stained glass pane":
+  en: Black Stained Glass Pane
+  zh_cn: 黑色染色玻璃板
+"gray stained glass pane":
+  en: Gray Stained Glass Pane
+  zh_cn: 灰色染色玻璃板
+"light gray stained glass pane":
+  en: Light Gray Stained Glass Pane
+  zh_cn: 淡灰色染色玻璃板
+"trapped chest":
+  en: Trapped Chest
+  zh_cn: 陷阱箱
+"large chest":
+  en: Large Chest
+  zh_cn: 大箱子
+"end portal":
+  en: End Portal
+  zh_cn: 末地传送门
+"nether portal":
+  en: Nether Portal
+  zh_cn: 下界传送门
+"end portal frame":
+  en: End Portal Frame
+  zh_cn: 末地传送门框架
+"spawn egg":
+  en: Spawn Egg
+  zh_cn: 刷怪蛋
+"player head":
+  en: Player Head
+  zh_cn: 玩家头颅
+"skeleton skull":
+  en: Skeleton Skull
+  zh_cn: 骷髅头颅
+"wither skeleton skull":
+  en: Wither Skeleton Skull
+  zh_cn: 凋灵骷髅头颅
+"music disc":
+  en: Music Disc
+  zh_cn: 音乐唱片
+"firework rocket":
+  en: Firework Rocket
+  zh_cn: 烟花火箭
+"firework star":
+  en: Firework Star
+  zh_cn: 烟火之星
+
+# ---------- 常用消耗品 / 酿造 / 生物 ----------
+"snowball":
+  en: Snowball
+  zh_cn: 雪球
+"fire charge":
+  en: Fire Charge
+  zh_cn: 火焰弹
+"flint":
+  en: Flint
+  zh_cn: 燧石
+"rotten flesh":
+  en: Rotten Flesh
+  zh_cn: 腐肉
+"steak":
+  en: Steak
+  zh_cn: 牛排
+"cooked porkchop":
+  en: Cooked Porkchop
+  zh_cn: 熟猪排
+"cooked chicken":
+  en: Cooked Chicken
+  zh_cn: 熟鸡肉
+"mushroom stew":
+  en: Mushroom Stew
+  zh_cn: 蘑菇煲
+"golden carrot":
+  en: Golden Carrot
+  zh_cn: 金胡萝卜
+"glistering melon":
+  en: Glistering Melon
+  zh_cn: 闪烁的西瓜
+"spider eye":
+  en: Spider Eye
+  zh_cn: 蜘蛛眼
+"fermented spider eye":
+  en: Fermented Spider Eye
+  zh_cn: 发酵蛛眼
+"nether wart":
+  en: Nether Wart
+  zh_cn: 下界疣
+"glass bottle":
+  en: Glass Bottle
+  zh_cn: 玻璃瓶
+"water bottle":
+  en: Water Bottle
+  zh_cn: 水瓶
+"potion of regeneration":
+  en: Potion of Regeneration
+  zh_cn: 再生药水
+"potion of fire resistance":
+  en: Potion of Fire Resistance
+  zh_cn: 抗火药水
+"potion of night vision":
+  en: Potion of Night Vision
+  zh_cn: 夜视药水
+"potion of water breathing":
+  en: Potion of Water Breathing
+  zh_cn: 水肺药水
+"potion of leaping":
+  en: Potion of Leaping
+  zh_cn: 跳跃药水
+"potion of harming":
+  en: Potion of Harming
+  zh_cn: 伤害药水
+"potion of poison":
+  en: Potion of Poison
+  zh_cn: 剧毒药水
+"potion of weakness":
+  en: Potion of Weakness
+  zh_cn: 虚弱药水
+"potion of slowness":
+  en: Potion of Slowness
+  zh_cn: 迟缓药水
+"splash potion":
+  en: Splash Potion
+  zh_cn: 喷溅药水
+"splash potion of healing":
+  en: Splash Potion of Healing
+  zh_cn: 喷溅型治疗药水
+"splash potion of harming":
+  en: Splash Potion of Harming
+  zh_cn: 喷溅型伤害药水
+"splash potion of poison":
+  en: Splash Potion of Poison
+  zh_cn: 喷溅型剧毒药水
+"splash potion of weakness":
+  en: Splash Potion of Weakness
+  zh_cn: 喷溅型虚弱药水
+"splash potion of slowness":
+  en: Splash Potion of Slowness
+  zh_cn: 喷溅型迟缓药水
+"splash potion of swiftness":
+  en: Splash Potion of Swiftness
+  zh_cn: 喷溅型迅捷药水
+"splash potion of strength":
+  en: Splash Potion of Strength
+  zh_cn: 喷溅型力量药水
+"splash potion of regeneration":
+  en: Splash Potion of Regeneration
+  zh_cn: 喷溅型再生药水
+"splash potion of fire resistance":
+  en: Splash Potion of Fire Resistance
+  zh_cn: 喷溅型抗火药水
+"splash potion of leaping":
+  en: Splash Potion of Leaping
+  zh_cn: 喷溅型跳跃药水
+"splash potion of invisibility":
+  en: Splash Potion of Invisibility
+  zh_cn: 喷溅型隐身药水
+"splash potion of night vision":
+  en: Splash Potion of Night Vision
+  zh_cn: 喷溅型夜视药水
+"splash potion of water breathing":
+  en: Splash Potion of Water Breathing
+  zh_cn: 喷溅型水肺药水
+"ender dragon":
+  en: Ender Dragon
+  zh_cn: 末影龙
+"zombie villager":
+  en: Zombie Villager
+  zh_cn: 僵尸村民

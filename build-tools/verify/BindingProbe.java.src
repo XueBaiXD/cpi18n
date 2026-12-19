@@ -1,0 +1,319 @@
+package releaseverify;
+
+import java.io.*;
+import java.lang.reflect.*;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.*;
+import java.util.jar.JarFile;
+import java.util.logging.Logger;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.Server;
+import org.bukkit.command.*;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.*;
+import org.bukkit.plugin.*;
+import org.bukkit.plugin.java.*;
+import org.bukkit.scheduler.BukkitScheduler;
+import org.bukkit.scheduler.BukkitTask;
+
+/** Bukkit API interfaces only. Nothing listens on a socket, no scheduler task is executed. */
+final class BindingProbe {
+    private static final char DICTIONARY_PATH_SEPARATOR = '\u001f';
+
+    static void check(File artifact, File temp) throws Exception {
+        final Map<String, PluginCommand> commands = new HashMap<>();
+        final Map<String, Player> online = new HashMap<>();
+        final UUID unnamedId = new UUID(0, 4);
+        OfflinePlayer unnamed = proxy(OfflinePlayer.class, (m,a) -> m.equals("getUniqueId") ? unnamedId : null);
+        final List<Listener> listeners = new ArrayList<>();
+        final Logger log = Logger.getLogger("cpi18n-offline-fixture");
+        PluginManager pm = proxy(PluginManager.class, (m,a) -> {
+            if (m.equals("registerEvents")) listeners.add((Listener)a[0]);
+            if (m.equals("getPlugins")) return new Plugin[0];
+            return null; // All optional plugins are absent/disabled.
+        });
+        BukkitTask task = proxy(BukkitTask.class, (m,a) -> null);
+        BukkitScheduler scheduler = proxy(BukkitScheduler.class, (m,a) -> m.startsWith("runTask") ? task : null);
+        Server server = proxy(Server.class, (m,a) -> {
+            if (m.equals("getPluginManager")) return pm;
+            if (m.equals("getScheduler")) return scheduler;
+            if (m.equals("getPluginCommand")) return commands.get(a[0]);
+            if (m.equals("getLogger")) return log;
+            if (m.equals("getOnlinePlayers")) return online.values();
+            if (m.equals("getPlayerExact")) return online.get(a[0]);
+            if (m.equals("getOfflinePlayer") && unnamedId.equals(a[0])) return unnamed;
+            if (m.equals("getName") || m.equals("getVersion") || m.equals("getBukkitVersion")) return "offline-API-fixture";
+            if (m.equals("isPrimaryThread")) return true;
+            return null;
+        });
+        Bukkit.setServer(server); // Singleton API facade for this single-use JVM, NOT a real server.
+        PluginDescriptionFile pdf;
+        try (JarFile j = new JarFile(artifact); InputStream in = j.getInputStream(j.getJarEntry("plugin.yml"))) {
+            pdf = new PluginDescriptionFile(new InputStreamReader(in, StandardCharsets.UTF_8));
+        }
+        // Use the real 1.8 plugin classloader constructor, so JavaPlugin and its field initializers
+        // really run. Supply our own temporary data directory, not a sibling of the release jar.
+        File data = new File(temp, "data");
+        Files.createDirectory(data.toPath());
+        Files.write(new File(data,"config.yml").toPath(), Arrays.asList("storage:", "  type: memory", "translation:",
+                "  provider: dictionary", "  remote:", "    enabled: false"), StandardCharsets.UTF_8);
+        JavaPluginLoader apiLoader = new JavaPluginLoader(server);
+        Class<?> cl = Class.forName("org.bukkit.plugin.java.PluginClassLoader");
+        Constructor<?> ctor = cl.getDeclaredConstructor(JavaPluginLoader.class, ClassLoader.class,
+                PluginDescriptionFile.class, File.class, File.class);
+        ctor.setAccessible(true);
+        try (URLClassLoader pluginLoader = (URLClassLoader)ctor.newInstance(apiLoader, BindingProbe.class.getClassLoader(), pdf, data, artifact)) {
+            Field field = cl.getDeclaredField("plugin"); field.setAccessible(true);
+            JavaPlugin plugin = (JavaPlugin)field.get(pluginLoader);
+            ReleaseProbe.origin(plugin.getClass(), artifact);
+            ReleaseProbe.require(ReleaseProbe.MAIN.equals(plugin.getClass().getName())
+                    && JavaPlugin.class.equals(plugin.getClass().getSuperclass()), "Unexpected plugin entry or API base");
+            for (Command cmd : PluginCommandYamlParser.parse(plugin)) {
+                commands.put(cmd.getName(), (PluginCommand)cmd);
+                for (String alias : cmd.getAliases()) commands.put(alias, (PluginCommand)cmd);
+            }
+            Method enable = JavaPlugin.class.getDeclaredMethod("setEnabled", boolean.class);
+            enable.setAccessible(true);
+            try {
+                enable.invoke(plugin, true);
+                for (String name : Arrays.asList("lang", "cpi18n")) {
+                    PluginCommand cmd = commands.get(name);
+                    ReleaseProbe.require(cmd != null && cmd.getExecutor() != null && cmd.getExecutor() != plugin
+                            && cmd.getTabCompleter() != null, "Not really bound (executor + completer): /" + name);
+                    ReleaseProbe.origin(cmd.getExecutor().getClass(), artifact);
+                    ReleaseProbe.origin(cmd.getTabCompleter().getClass(), artifact);
+                }
+                ReleaseProbe.require(commands.get("language") == commands.get("lang") && commands.size() == 3,
+                        "Unexpected command/alias map: " + commands.keySet());
+                checkCommands(plugin, server, online, unnamedId);
+                Set<String> subscribed = new TreeSet<>();
+                for (Listener l : listeners) {
+                    ReleaseProbe.origin(l.getClass(), artifact);
+                    boolean annotated = false;
+                    for (Method m : l.getClass().getDeclaredMethods()) {
+                        if (m.isAnnotationPresent(EventHandler.class)) {
+                            ReleaseProbe.require(m.getParameterTypes().length == 1 && Event.class.isAssignableFrom(m.getParameterTypes()[0]),
+                                    "Invalid @EventHandler on " + m);
+                            annotated = true;
+                        }
+                    }
+                    ReleaseProbe.require(annotated, "No event callbacks on registered listener " + l.getClass().getName());
+                    subscribed.add(l.getClass().getName());
+                }
+                ReleaseProbe.require(subscribed.containsAll(Arrays.asList(ReleaseProbe.APP + "listener.PlayerListener",
+                        ReleaseProbe.EXTRA + "listener.ClientLanguageListener", ReleaseProbe.EXTRA + "papi.PlaceholderHook")),
+                        "Missing core listener(s): " + subscribed);
+                checkPreferencesAndDictionary(plugin);
+                System.out.println("Bukkit API-only enable: commands=" + commands.keySet() + " bound, listeners=" + subscribed);
+            } finally { if (plugin.isEnabled()) enable.invoke(plugin, false); }
+        }
+    }
+    private static void checkCommands(JavaPlugin plugin, Server server, Map<String, Player> online, UUID unnamedId) throws Exception {
+        CommandRole console = new CommandRole(server, ConsoleCommandSender.class, "cpi18n.use");
+        CommandRole player = new CommandRole(server, Player.class, "cpi18n.use");
+        CommandRole noPermissions = new CommandRole(server, Player.class);
+        CommandRole reader = new CommandRole(server, ConsoleCommandSender.class, "cpi18n.languages", "cpi18n.debug",
+                "cpi18n.cache", "cpi18n.lock", "cpi18n.terms", "cpi18n.protect");
+        CommandRole editor = new CommandRole(server, ConsoleCommandSender.class, "cpi18n.terms", "cpi18n.terms.edit",
+                "cpi18n.protect", "cpi18n.protect.edit", "cpi18n.set");
+
+        String languageReply = console.run("language");
+        String consoleHelp = console.run("cpi18n", "help");
+        ReleaseProbe.require(!languageReply.equals(consoleHelp) && consoleHelp.contains("/cpi18n help")
+                && !consoleHelp.contains("/lang"), "Unexpected console help: " + consoleHelp);
+        checkHelp(player, noPermissions, reader);
+        PluginCommand lang = server.getPluginCommand("lang");
+        List<String> completion = lang.tabComplete(player.sender, "lang", new String[]{"zh"});
+        ReleaseProbe.require(completion.containsAll(Arrays.asList("zh_cn", "zh_tw")), "Missing locale completions: " + completion);
+        for (CommandRole role : Arrays.asList(console, noPermissions)) {
+            completion = lang.tabComplete(role.sender, "lang", new String[]{"zh"});
+            ReleaseProbe.require(completion.isEmpty(), "Unexpected locale completions: " + completion);
+        }
+
+        online.put(player.sender.getName(), (Player) player.sender);
+        try {
+            String reply = reader.run("cpi18n", "lock", player.sender.getName());
+            ReleaseProbe.require(reply.contains("未锁定") && !reply.contains("null"), "Unlocked player query: " + reply);
+        } finally { online.remove(player.sender.getName()); }
+        String set = editor.run("cpi18n", "set", unnamedId.toString(), "en_us");
+        ReleaseProbe.require(set.contains(unnamedId.toString()) && set.contains("en_us") && !set.contains("null"),
+                "Setting an unnamed player's language must identify the UUID: " + set);
+        Object languages = plugin.getClass().getMethod("getLanguageManager").invoke(plugin);
+        Object saved = languages.getClass().getMethod("readSavedLocale", UUID.class).invoke(languages, unnamedId);
+        ReleaseProbe.require("en_us".equals(((java.util.concurrent.CompletableFuture<?>) saved).join()),
+                "set did not save the unnamed player's language");
+
+        File base = new File(plugin.getDataFolder(), "dictionary/terms.yml");
+        byte[] original = Files.readAllBytes(base.toPath());
+        checkTermCommands(editor, new File(base.getParentFile(), "terms.custom.yml"));
+        ReleaseProbe.require(Arrays.equals(original, Files.readAllBytes(base.toPath())), "terms add rewrote the base dictionary");
+        checkProtectCommands(reader, editor);
+    }
+
+    private static void checkHelp(CommandRole player, CommandRole noPermissions, CommandRole reader) {
+        String help = player.run("cpi18n", "help");
+        ReleaseProbe.require(help.contains("1/1") && help.contains("/lang <语言>") && help.contains("/cpi18n help")
+                && help.contains("/cpi18n version") && countHelpEntries(help, "/cpi18n ") == 2,
+                "Unexpected ordinary player help: " + help);
+        help = noPermissions.run("cpi18n", "help");
+        ReleaseProbe.require(help.contains("1/1") && help.contains("/cpi18n help") && help.contains("/cpi18n version")
+                && !help.contains("/lang") && countHelpEntries(help, "/") == 2, "Unexpected public help: " + help);
+
+        String first = reader.run("cpi18n", "help", "1");
+        String second = reader.run("cpi18n", "help", "2");
+        ReleaseProbe.require(first.contains("1/2") && countHelpEntries(first, "/") == 7
+                && second.contains("2/2") && countHelpEntries(second, "/") == 1,
+                "Eight permitted entries must span two pages: " + first + "\n" + second);
+        String pages = first + "\n" + second;
+        for (String entry : Arrays.asList("help", "version", "languages", "debug", "cache", "lock <玩家>", "terms list", "protect list")) {
+            ReleaseProbe.require(pages.contains("/cpi18n " + entry), "Missing read-only help entry: " + entry);
+        }
+        ReleaseProbe.require(!pages.contains("clear") && !pages.contains("add") && !pages.contains("remove"),
+                "Read-only help advertised edits: " + pages);
+        String unknown = player.run("cpi18n", "unknown-probe");
+        ReleaseProbe.require(unknown.contains("未知子命令"), "Missing unknown subcommand message: " + unknown);
+    }
+
+    private static long countHelpEntries(String help, String prefix) {
+        // Command entries start with a slash. Page navigation starts with its label.
+        return Arrays.stream(help.split("\n")).map(String::trim).filter(line -> line.startsWith(prefix)).count();
+    }
+
+    private static void checkTermCommands(CommandRole editor, File file) throws Exception {
+        Map<String,Object> expected = file.exists() ? readDictionary(file) : new LinkedHashMap<>();
+        editor.run("cpi18n", "terms", "add", "blue", "蓝色");
+        requireTermChange(expected, file, "blue", "蓝色");
+
+        String ambiguous = editor.run("cpi18n", "terms", "add", "blue", "sky", "蓝天");
+        ReleaseProbe.require(ambiguous.contains("=>") && ambiguous.contains("/cpi18n terms add"),
+                "Ambiguous terms add must explain the delimiter: " + ambiguous);
+        ReleaseProbe.require(expected.equals(readDictionary(file)), "Ambiguous terms add changed the dictionary");
+
+        editor.run("cpi18n", "terms", "add", "blue", "sky", "=>", "蓝", "天");
+        requireTermChange(expected, file, "blue sky", "蓝 天");
+    }
+
+    private static Map<String,Object> readDictionary(File file) throws Exception {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.options().pathSeparator(DICTIONARY_PATH_SEPARATOR);
+        try (Reader in = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+            yaml.load(in);
+        }
+        // Compare leaf values, including en and zh_cn. Section objects belong to each individual load.
+        Map<String,Object> values = new LinkedHashMap<>(yaml.getConfigurationSection("entries").getValues(true));
+        values.values().removeIf(value -> value instanceof ConfigurationSection);
+        return values;
+    }
+
+    private static void requireTermChange(Map<String,Object> expected, File file, String key, String translation) throws Exception {
+        expected.put(key + DICTIONARY_PATH_SEPARATOR + "zh_cn", translation);
+        ReleaseProbe.require(expected.equals(readDictionary(file)),
+                "Expected only the term '" + key + "' to be saved with translation '" + translation + "'");
+    }
+
+    private static void checkProtectCommands(CommandRole reader, CommandRole editor) {
+        for (String action : Arrays.asList("add", "remove")) {
+            for (CommandRole role : Arrays.asList(editor, reader)) {
+                String missing = role.run("cpi18n", "protect", action);
+                ReleaseProbe.require(missing.contains("/cpi18n protect " + action) && !missing.contains("权限"),
+                        "Missing protect " + action + " argument must show usage: " + missing);
+                String extra = role.run("cpi18n", "protect", action, "probe", "word");
+                ReleaseProbe.require(extra.contains("/cpi18n protect " + action) && !extra.contains("权限"),
+                        "Extra protect " + action + " argument must show usage: " + extra);
+            }
+            String denied = reader.run("cpi18n", "protect", action, "probe-word");
+            ReleaseProbe.require(denied.contains("编辑权限") && !denied.contains("用法"),
+                    "Valid protect " + action + " arguments require edit permission: " + denied);
+        }
+    }
+
+    private static final class CommandRole {
+        final CommandSender sender;
+        private final List<String> messages = new ArrayList<>();
+
+        CommandRole(Server server, Class<? extends CommandSender> type, String... permissions) {
+            List<String> granted = Arrays.asList(permissions);
+            sender = proxy(type, (m,a) -> {
+                if (m.equals("getServer")) return server;
+                if (m.equals("getName")) return type == Player.class ? "ProbePlayer" : "Console";
+                if (m.equals("getUniqueId")) return new UUID(0, 3);
+                if (m.equals("hasPermission")) return granted.contains(a[0]);
+                if (m.equals("sendMessage")) {
+                    if (a[0] instanceof String[]) Collections.addAll(messages, (String[]) a[0]);
+                    else messages.add((String) a[0]);
+                }
+                return null;
+            });
+        }
+
+        String run(String label, String... args) {
+            messages.clear();
+            PluginCommand command = sender.getServer().getPluginCommand(label);
+            ReleaseProbe.require(command.execute(sender, label, args) && !messages.isEmpty(),
+                    "No reply to /" + label + " " + String.join(" ", args));
+            return ChatColor.stripColor(String.join("\n", messages));
+        }
+    }
+
+    private static void checkPreferencesAndDictionary(JavaPlugin plugin) throws Exception {
+        UUID id = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        Object features = plugin.getClass().getMethod("getFeatureManager").invoke(plugin);
+        Object languages = plugin.getClass().getMethod("getLanguageManager").invoke(plugin);
+        Class<?> fm = features.getClass(), lm = languages.getClass();
+        Method effective = lm.getMethod("getPlayerLocale", UUID.class);
+        Method detected = lm.getMethod("applyClientLocale", UUID.class, String.class);
+        Method selected = lm.getMethod("hasSelectedLocale", UUID.class);
+        detected.invoke(languages, id, "en_us");
+        ReleaseProbe.require(Boolean.FALSE.equals(selected.invoke(languages, id)), "early client setting must remain provisional");
+        detected.invoke(languages, id, "zh_tw");
+        ReleaseProbe.require("zh_tw".equals(effective.invoke(languages, id)), "late client settings must correct the initial locale");
+        lm.getMethod("applyLoadedLocale", UUID.class, String.class).invoke(languages, id, "zh_cn");
+        detected.invoke(languages, id, "en_us");
+        ReleaseProbe.require(Boolean.TRUE.equals(selected.invoke(languages, id)) && "zh_cn".equals(effective.invoke(languages, id)),
+                "delayed detection must not override a stored choice");
+        lm.getMethod("setPlayerLocale", UUID.class, String.class).invoke(languages, id, "en_us");
+        detected.invoke(languages, id, "zh_tw");
+        ReleaseProbe.require("en_us".equals(effective.invoke(languages, id)), "manual choice wins over a late probe");
+        Method lock = fm.getMethod("setLanguageLock", UUID.class, String.class);
+        ReleaseProbe.require(Boolean.TRUE.equals(lock.invoke(features, id, "zh_tw"))
+                && "zh_tw".equals(effective.invoke(languages, id)), "lock must override the saved preference");
+        ReleaseProbe.require(Boolean.TRUE.equals(fm.getMethod("clearLanguageLock", UUID.class).invoke(features, id))
+                && "en_us".equals(effective.invoke(languages, id)), "unlock must restore the preference");
+        lm.getMethod("forget", UUID.class).invoke(languages, id);
+        Method saved = lm.getMethod("readSavedLocale", UUID.class);
+        ReleaseProbe.require("en_us".equals(((java.util.concurrent.CompletableFuture<?>) saved.invoke(languages, id)).join()),
+                "offline query must read the saved preference after session cleanup");
+        ReleaseProbe.require(((java.util.concurrent.CompletableFuture<?>) saved.invoke(languages, new UUID(0, 2))).join() == null,
+                "no offline preference must not be reported as the default language");
+        Method list = fm.getMethod("readTerms"), add = fm.getMethod("addTerm", String.class, String.class);
+        Map<?,?> before = (Map<?,?>)list.invoke(features);
+        ReleaseProbe.require(before.containsKey("welcome") && "条款".equals(before.get("terms")), "dictionary entry named terms");
+        ReleaseProbe.require(Boolean.TRUE.equals(add.invoke(features, "custom.beacon", "测试信标")), "add literal dotted term");
+        Map<?,?> after = (Map<?,?>)list.invoke(features);
+        ReleaseProbe.require(after.entrySet().containsAll(before.entrySet()) && "测试信标".equals(after.get("custom.beacon")),
+                "adding a term must preserve the rest of the dictionary");
+        ReleaseProbe.require(Boolean.TRUE.equals(plugin.getClass().getMethod("reload").invoke(plugin)), "plugin config reload");
+        plugin.getClass().getMethod("loadPlayerLocaleBlocking", UUID.class).invoke(plugin, id);
+        ReleaseProbe.require("en_us".equals(effective.invoke(languages, id)), "offline memory preference lost during reload");
+    }
+    private interface Answer { Object get(String method, Object[] args); }
+    private static <T> T proxy(Class<T> type, Answer answer) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p,m,a) -> {
+            switch (m.getName()) {
+                case "toString": return type.getSimpleName() + "(offline)";
+                case "equals": return p == a[0];
+                case "hashCode": return System.identityHashCode(p);
+                default: break;
+            }
+            Object result = answer.get(m.getName(), a);
+            if (result != null || !m.getReturnType().isPrimitive() || m.getReturnType() == void.class) return result;
+            return Array.get(Array.newInstance(m.getReturnType(), 1),0);
+        }));
+    }
+}

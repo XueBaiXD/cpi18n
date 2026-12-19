@@ -1,0 +1,366 @@
+# 监狱服 · 矿区与重置
+"prison": {en: "Prison", zh_cn: "监狱", zh_tw: "監獄"}
+"prison server": {en: "Prison Server", zh_cn: "监狱服", zh_tw: "監獄伺服器"}
+"op prison": {en: "OP Prison", zh_cn: "高倍率监狱", zh_tw: "高倍率監獄"}
+"private mine": {en: "Private Mine", zh_cn: "私人矿区", zh_tw: "私人礦區"}
+"public mine": {en: "Public Mine", zh_cn: "公共矿区", zh_tw: "公共礦區"}
+"starter mine": {en: "Starter Mine", zh_cn: "新手矿区", zh_tw: "新手礦區"}
+"prestige mine": {en: "Prestige Mine", zh_cn: "转生矿区", zh_tw: "轉生礦區"}
+"mine selector": {en: "Mine Selector", zh_cn: "矿区选择器", zh_tw: "礦區選擇器"}
+"mine warp": {en: "Mine Warp", zh_cn: "矿区传送点", zh_tw: "礦區傳送點"}
+"warp to mine": {en: "Warp to Mine", zh_cn: "传送到矿区", zh_tw: "傳送到礦區"}
+"mine reset": {en: "Mine Reset", zh_cn: "矿区重置", zh_tw: "礦區重置"}
+"mine resets in": {en: "Mine resets in", zh_cn: "距离矿区重置还有", zh_tw: "距離礦區重置還有"}
+"mine has been reset": {en: "Mine has been reset", zh_cn: "矿区已重置", zh_tw: "礦區已重置"}
+"reset mine": {en: "Reset Mine", zh_cn: "重置矿区", zh_tw: "重置礦區"}
+"blocks remaining": {en: "Blocks Remaining", zh_cn: "剩余方块数", zh_tw: "剩餘方塊數"}
+"blocks mined": {en: "Blocks Mined", zh_cn: "已挖掘方块数", zh_tw: "已挖掘方塊數"}
+"total blocks mined": {en: "Total Blocks Mined", zh_cn: "累计挖掘方块数", zh_tw: "累計挖掘方塊數"}
+
+# 晋级、转生与货币
+"rank": {en: "Rank", zh_cn: "矿区等级", zh_tw: "礦區等級"}
+"current rank": {en: "Current Rank", zh_cn: "当前矿区等级", zh_tw: "目前礦區等級"}
+"next rank": {en: "Next Rank", zh_cn: "下一矿区等级", zh_tw: "下一礦區等級"}
+"max rank": {en: "Max Rank", zh_cn: "最高矿区等级", zh_tw: "最高礦區等級"}
+"rankup": {en: "Rank Up", zh_cn: "晋级", zh_tw: "晉級"}
+"rank up": {en: "Rank Up", zh_cn: "晋级", zh_tw: "晉級"}
+"rankup cost": {en: "Rankup Cost", zh_cn: "晋级费用", zh_tw: "晉級費用"}
+"rankup progress": {en: "Rankup Progress", zh_cn: "晋级进度", zh_tw: "晉級進度"}
+"prestige": {en: "Prestige", zh_cn: "转生", zh_tw: "轉生"}
+"prestige level": {en: "Prestige Level", zh_cn: "转生等级", zh_tw: "轉生等級"}
+"prestige cost": {en: "Prestige Cost", zh_cn: "转生费用", zh_tw: "轉生費用"}
+"prestige multiplier": {en: "Prestige Multiplier", zh_cn: "转生倍率", zh_tw: "轉生倍率"}
+"tokens": {en: "Tokens", zh_cn: "代币", zh_tw: "代幣"}
+"token shop": {en: "Token Shop", zh_cn: "代币商店", zh_tw: "代幣商店"}
+"token balance": {en: "Token Balance", zh_cn: "代币余额", zh_tw: "代幣餘額"}
+
+# 挖矿工具与出售
+"pickaxe level": {en: "Pickaxe Level", zh_cn: "镐子等级", zh_tw: "鎬子等級"}
+"pickaxe upgrades": {en: "Pickaxe Upgrades", zh_cn: "镐子升级", zh_tw: "鎬子升級"}
+"pickaxe enchants": {en: "Pickaxe Enchants", zh_cn: "镐子附魔", zh_tw: "鎬子附魔"}
+"token finder": {en: "Token Finder", zh_cn: "代币搜寻", zh_tw: "代幣搜尋"}
+"explosive": {en: "Explosive", zh_cn: "爆破", zh_tw: "爆破"}
+"jackhammer": {en: "Jackhammer", zh_cn: "整层挖掘", zh_tw: "整層挖掘"}
+"auto smelt": {en: "Auto Smelt", zh_cn: "自动熔炼", zh_tw: "自動熔煉"}
+"auto sell": {en: "Auto Sell", zh_cn: "自动出售", zh_tw: "自動出售"}
+"autosell": {en: "Auto Sell", zh_cn: "自动出售", zh_tw: "自動出售"}
+"sell all": {en: "Sell All", zh_cn: "出售全部矿物", zh_tw: "出售所有礦物"}
+"sell multiplier": {en: "Sell Multiplier", zh_cn: "出售倍率", zh_tw: "出售倍率"}
+"backpack capacity": {en: "Backpack Capacity", zh_cn: "背包容量", zh_tw: "背包容量"}
+"backpack full": {en: "Backpack Full", zh_cn: "背包已满", zh_tw: "背包已滿"}
+"gang leader": {en: "Gang Leader", zh_cn: "帮派首领", zh_tw: "幫派首領"}
+"gang members": {en: "Gang Members", zh_cn: "帮派成员", zh_tw: "幫派成員"}
+
+# 1.5.1 起在原 47 条后追加；ServerProfile 用原键集识别 1.5.0 的磁盘模块。
+
+# 矿区分配、重置与访问权限
+"prison mines": {en: "Prison Mines", zh_cn: "监狱矿区", zh_tw: "監獄礦區"}
+"rank mine": {en: "Rank Mine", zh_cn: "等级矿区", zh_tw: "等級礦區"}
+"donor mine": {en: "Donor Mine", zh_cn: "赞助者矿区", zh_tw: "贊助者礦區"}
+"vip mine": {en: "VIP Mine", zh_cn: "会员矿区", zh_tw: "會員礦區"}
+"pvp mine": {en: "PvP Mine", zh_cn: "战斗矿区", zh_tw: "戰鬥礦區"}
+"free mine": {en: "Free Mine", zh_cn: "自由矿区", zh_tw: "自由礦區"}
+"event mine": {en: "Event Mine", zh_cn: "活动矿区", zh_tw: "活動礦區"}
+"gang mine": {en: "Gang Mine", zh_cn: "帮派矿区", zh_tw: "幫派礦區"}
+"personal mine": {en: "Personal Mine", zh_cn: "个人矿区", zh_tw: "個人礦區"}
+"private mines": {en: "Private Mines", zh_cn: "私人矿区列表", zh_tw: "私人礦區清單"}
+"mine menu": {en: "Mine Menu", zh_cn: "矿区菜单", zh_tw: "礦區選單"}
+"mine list": {en: "Mine List", zh_cn: "矿区列表", zh_tw: "礦區列表"}
+"current mine": {en: "Current Mine", zh_cn: "当前矿区", zh_tw: "目前礦區"}
+"next mine": {en: "Next Mine", zh_cn: "下一矿区", zh_tw: "下一礦區"}
+"mine name": {en: "Mine Name", zh_cn: "矿区名称", zh_tw: "礦區名稱"}
+"mine owner": {en: "Mine Owner", zh_cn: "矿区所有者", zh_tw: "礦區擁有者"}
+"mine members": {en: "Mine Members", zh_cn: "矿区成员", zh_tw: "礦區成員"}
+"mine visitors": {en: "Mine Visitors", zh_cn: "矿区访客", zh_tw: "礦區訪客"}
+"mine access": {en: "Mine Access", zh_cn: "矿区访问权限", zh_tw: "礦區存取權限"}
+"mine permissions": {en: "Mine Permissions", zh_cn: "矿区权限", zh_tw: "礦區權限"}
+"mine settings": {en: "Mine Settings", zh_cn: "矿区设置", zh_tw: "礦區設定"}
+"mine upgrades": {en: "Mine Upgrades", zh_cn: "矿区升级", zh_tw: "礦區升級"}
+"mine level": {en: "Mine Level", zh_cn: "矿区开发等级", zh_tw: "礦區開發等級"}
+"mine size": {en: "Mine Size", zh_cn: "矿区大小", zh_tw: "礦區大小"}
+"expand mine": {en: "Expand Mine", zh_cn: "扩建矿区", zh_tw: "擴建礦區"}
+"mine expansion": {en: "Mine Expansion", zh_cn: "矿区扩建", zh_tw: "礦區擴建"}
+"mine composition": {en: "Mine Composition", zh_cn: "矿区方块配比", zh_tw: "礦區方塊配比"}
+"block distribution": {en: "Block Distribution", zh_cn: "方块分布", zh_tw: "方塊分布"}
+"mine tax": {en: "Mine Tax", zh_cn: "矿区税率", zh_tw: "礦區稅率"}
+"mine income": {en: "Mine Income", zh_cn: "矿区收益", zh_tw: "礦區收益"}
+"mine spawn": {en: "Mine Spawn", zh_cn: "矿区出生点", zh_tw: "礦區出生點"}
+"mine teleport": {en: "Mine Teleport", zh_cn: "矿区传送", zh_tw: "礦區傳送"}
+"teleport to mine": {en: "Teleport to Mine", zh_cn: "传送到矿区", zh_tw: "傳送到礦區"}
+"visit mine": {en: "Visit Mine", zh_cn: "访问矿区", zh_tw: "造訪礦區"}
+"create mine": {en: "Create Mine", zh_cn: "创建矿区", zh_tw: "建立礦區"}
+"delete mine": {en: "Delete Mine", zh_cn: "删除矿区", zh_tw: "刪除礦區"}
+"lock mine": {en: "Lock Mine", zh_cn: "锁定矿区", zh_tw: "鎖定礦區"}
+"unlock mine": {en: "Unlock Mine", zh_cn: "解锁矿区", zh_tw: "解鎖礦區"}
+"mine locked": {en: "Mine Locked", zh_cn: "矿区已锁定", zh_tw: "礦區已鎖定"}
+"mine unlocked": {en: "Mine Unlocked", zh_cn: "矿区已解锁", zh_tw: "礦區已解鎖"}
+"mine reset time": {en: "Mine Reset Time", zh_cn: "矿区重置时间", zh_tw: "礦區重置時間"}
+"mine reset interval": {en: "Mine Reset Interval", zh_cn: "矿区重置间隔", zh_tw: "礦區重置間隔"}
+"mine reset cost": {en: "Mine Reset Cost", zh_cn: "矿区重置费用", zh_tw: "礦區重置費用"}
+"mine reset cooldown": {en: "Mine Reset Cooldown", zh_cn: "矿区重置冷却时间", zh_tw: "礦區重置冷卻時間"}
+"mine reset percentage": {en: "Mine Reset Percentage", zh_cn: "矿区重置阈值", zh_tw: "礦區重置門檻"}
+"reset percentage": {en: "Reset Percentage", zh_cn: "重置阈值", zh_tw: "重置門檻"}
+"next reset": {en: "Next Reset", zh_cn: "下次重置", zh_tw: "下次重置"}
+"last reset": {en: "Last Reset", zh_cn: "上次重置", zh_tw: "上次重置"}
+"automatic reset": {en: "Automatic Reset", zh_cn: "自动重置", zh_tw: "自動重置"}
+"manual reset": {en: "Manual Reset", zh_cn: "手动重置", zh_tw: "手動重置"}
+"mine is resetting": {en: "Mine is resetting", zh_cn: "矿区正在重置", zh_tw: "礦區正在重置"}
+"mine depletion": {en: "Mine Depletion", zh_cn: "矿区开采进度", zh_tw: "礦區開採進度"}
+"remaining blocks": {en: "Remaining Blocks", zh_cn: "剩余方块数", zh_tw: "剩餘方塊數"}
+"total blocks": {en: "Total Blocks", zh_cn: "方块总数", zh_tw: "方塊總數"}
+"raw blocks": {en: "Raw Blocks", zh_cn: "手动挖掘方块数", zh_tw: "手動挖掘方塊數"}
+"raw blocks mined": {en: "Raw Blocks Mined", zh_cn: "手动挖掘方块数", zh_tw: "手動挖掘方塊數"}
+"blocks per second": {en: "Blocks Per Second", zh_cn: "每秒挖掘方块数", zh_tw: "每秒挖掘方塊數"}
+"blocks per minute": {en: "Blocks Per Minute", zh_cn: "每分钟挖掘方块数", zh_tw: "每分鐘挖掘方塊數"}
+"mining speed": {en: "Mining Speed", zh_cn: "挖掘速度", zh_tw: "挖掘速度"}
+"mining statistics": {en: "Mining Statistics", zh_cn: "挖矿统计", zh_tw: "挖礦統計"}
+"mining rewards": {en: "Mining Rewards", zh_cn: "挖矿奖励", zh_tw: "挖礦獎勵"}
+"mining milestones": {en: "Mining Milestones", zh_cn: "挖矿里程碑", zh_tw: "挖礦里程碑"}
+"mining leaderboard": {en: "Mining Leaderboard", zh_cn: "挖矿排行榜", zh_tw: "挖礦排行榜"}
+"top miners": {en: "Top Miners", zh_cn: "挖矿榜", zh_tw: "挖礦榜"}
+
+# 晋级、转生、重生与赛季进度
+"prison rank": {en: "Prison Rank", zh_cn: "监狱等级", zh_tw: "監獄等級"}
+"rank ladder": {en: "Rank Ladder", zh_cn: "晋级路线", zh_tw: "晉級路線"}
+"rank list": {en: "Rank List", zh_cn: "等级列表", zh_tw: "等級列表"}
+"rank requirements": {en: "Rank Requirements", zh_cn: "晋级条件", zh_tw: "晉級條件"}
+"required rank": {en: "Required Rank", zh_cn: "所需矿区等级", zh_tw: "所需礦區等級"}
+"rank rewards": {en: "Rank Rewards", zh_cn: "晋级奖励", zh_tw: "晉級獎勵"}
+"rankup menu": {en: "Rankup Menu", zh_cn: "晋级菜单", zh_tw: "晉級選單"}
+"rankup requirements": {en: "Rankup Requirements", zh_cn: "晋级条件", zh_tw: "晉級條件"}
+"rank up cost": {en: "Rank Up Cost", zh_cn: "晋级费用", zh_tw: "晉級費用"}
+"rank up progress": {en: "Rank Up Progress", zh_cn: "晋级进度", zh_tw: "晉級進度"}
+"rankup price": {en: "Rankup Price", zh_cn: "晋级价格", zh_tw: "晉級價格"}
+"rankup rewards": {en: "Rankup Rewards", zh_cn: "晋级奖励", zh_tw: "晉級獎勵"}
+"rankup multiplier": {en: "Rankup Multiplier", zh_cn: "晋级倍率", zh_tw: "晉級倍率"}
+"auto rankup": {en: "Auto Rankup", zh_cn: "自动晋级", zh_tw: "自動晉級"}
+"auto rank up": {en: "Auto Rank Up", zh_cn: "自动晋级", zh_tw: "自動晉級"}
+"autorankup": {en: "AutoRankup", zh_cn: "自动晋级", zh_tw: "自動晉級"}
+"max rankup": {en: "Max Rankup", zh_cn: "一键晋级", zh_tw: "一鍵晉級"}
+"rankup max": {en: "Rankup Max", zh_cn: "一键晋级", zh_tw: "一鍵晉級"}
+"rankupmax": {en: "RankupMax", zh_cn: "一键晋级", zh_tw: "一鍵晉級"}
+"free rank": {en: "Free Rank", zh_cn: "自由人等级", zh_tw: "自由人等級"}
+"free world": {en: "Free World", zh_cn: "自由世界", zh_tw: "自由世界"}
+"current prestige": {en: "Current Prestige", zh_cn: "当前转生等级", zh_tw: "目前轉生等級"}
+"next prestige": {en: "Next Prestige", zh_cn: "下一转生等级", zh_tw: "下一轉生等級"}
+"max prestige": {en: "Max Prestige", zh_cn: "最高转生等级", zh_tw: "最高轉生等級"}
+"prestige menu": {en: "Prestige Menu", zh_cn: "转生菜单", zh_tw: "轉生選單"}
+"prestige progress": {en: "Prestige Progress", zh_cn: "转生进度", zh_tw: "轉生進度"}
+"prestige requirements": {en: "Prestige Requirements", zh_cn: "转生条件", zh_tw: "轉生條件"}
+"required prestige": {en: "Required Prestige", zh_cn: "所需转生等级", zh_tw: "所需轉生等級"}
+"prestige rewards": {en: "Prestige Rewards", zh_cn: "转生奖励", zh_tw: "轉生獎勵"}
+"prestige points": {en: "Prestige Points", zh_cn: "转生点数", zh_tw: "轉生點數"}
+"prestige tokens": {en: "Prestige Tokens", zh_cn: "转生代币", zh_tw: "轉生代幣"}
+"prestige shop": {en: "Prestige Shop", zh_cn: "转生商店", zh_tw: "轉生商店"}
+"prestige key": {en: "Prestige Key", zh_cn: "转生宝箱钥匙", zh_tw: "轉生寶箱鑰匙"}
+"prestige crate": {en: "Prestige Crate", zh_cn: "转生宝箱", zh_tw: "轉生寶箱"}
+"prestige leaderboard": {en: "Prestige Leaderboard", zh_cn: "转生排行榜", zh_tw: "轉生排行榜"}
+"top prestiges": {en: "Top Prestiges", zh_cn: "转生榜", zh_tw: "轉生榜"}
+"auto prestige": {en: "Auto Prestige", zh_cn: "自动转生", zh_tw: "自動轉生"}
+"autoprestige": {en: "AutoPrestige", zh_cn: "自动转生", zh_tw: "自動轉生"}
+"prestige max": {en: "Prestige Max", zh_cn: "一键转生", zh_tw: "一鍵轉生"}
+"prestigemax": {en: "PrestigeMax", zh_cn: "一键转生", zh_tw: "一鍵轉生"}
+"rebirth": {en: "Rebirth", zh_cn: "重生进阶", zh_tw: "重生進階"}
+"rebirth cost": {en: "Rebirth Cost", zh_cn: "重生进阶费用", zh_tw: "重生進階費用"}
+"rebirth level": {en: "Rebirth Level", zh_cn: "重生进阶等级", zh_tw: "重生進階等級"}
+"rebirth rewards": {en: "Rebirth Rewards", zh_cn: "重生进阶奖励", zh_tw: "重生進階獎勵"}
+"rebirth points": {en: "Rebirth Points", zh_cn: "重生点数", zh_tw: "重生點數"}
+"rebirth shop": {en: "Rebirth Shop", zh_cn: "重生商店", zh_tw: "重生商店"}
+"prestige boost": {en: "Prestige Boost", zh_cn: "转生加成", zh_tw: "轉生加成"}
+"prison pass": {en: "Prison Pass", zh_cn: "监狱通行证", zh_tw: "監獄通行證"}
+
+# 镐子成长与监狱服专属附魔
+"starter pickaxe": {en: "Starter Pickaxe", zh_cn: "新手镐", zh_tw: "新手鎬"}
+"prison pickaxe": {en: "Prison Pickaxe", zh_cn: "监狱镐", zh_tw: "監獄鎬"}
+"pickaxe menu": {en: "Pickaxe Menu", zh_cn: "镐子菜单", zh_tw: "鎬子選單"}
+"pickaxe settings": {en: "Pickaxe Settings", zh_cn: "镐子设置", zh_tw: "鎬子設定"}
+"pickaxe stats": {en: "Pickaxe Stats", zh_cn: "镐子属性", zh_tw: "鎬子屬性"}
+"pickaxe owner": {en: "Pickaxe Owner", zh_cn: "镐子所有者", zh_tw: "鎬子擁有者"}
+"pickaxe name": {en: "Pickaxe Name", zh_cn: "镐子名称", zh_tw: "鎬子名稱"}
+"rename pickaxe": {en: "Rename Pickaxe", zh_cn: "重命名镐子", zh_tw: "重新命名鎬子"}
+"pickaxe skin": {en: "Pickaxe Skin", zh_cn: "镐子皮肤", zh_tw: "鎬子外觀"}
+"pickaxe skins": {en: "Pickaxe Skins", zh_cn: "镐子皮肤库", zh_tw: "鎬子外觀庫"}
+"pickaxe tier": {en: "Pickaxe Tier", zh_cn: "镐子品阶", zh_tw: "鎬子品階"}
+"pickaxe prestige": {en: "Pickaxe Prestige", zh_cn: "镐子转生", zh_tw: "鎬子轉生"}
+"pickaxe experience": {en: "Pickaxe Experience", zh_cn: "镐子经验", zh_tw: "鎬子經驗"}
+"pickaxe xp": {en: "Pickaxe XP", zh_cn: "镐子经验值", zh_tw: "鎬子經驗值"}
+"pickaxe energy": {en: "Pickaxe Energy", zh_cn: "镐子能量", zh_tw: "鎬子能量"}
+"pickaxe durability": {en: "Pickaxe Durability", zh_cn: "镐子耐久度", zh_tw: "鎬子耐久度"}
+"pickaxe enchantments": {en: "Pickaxe Enchantments", zh_cn: "镐子附魔列表", zh_tw: "鎬子附魔清單"}
+"upgrade pickaxe": {en: "Upgrade Pickaxe", zh_cn: "升级镐子", zh_tw: "升級鎬子"}
+"repair pickaxe": {en: "Repair Pickaxe", zh_cn: "修理镐子", zh_tw: "修理鎬子"}
+"enchant pickaxe": {en: "Enchant Pickaxe", zh_cn: "为镐子附魔", zh_tw: "為鎬子附魔"}
+"enchant menu": {en: "Enchant Menu", zh_cn: "附魔菜单", zh_tw: "附魔選單"}
+"enchant shop": {en: "Enchant Shop", zh_cn: "附魔商店", zh_tw: "附魔商店"}
+"enchant level": {en: "Enchant Level", zh_cn: "附魔等级", zh_tw: "附魔等級"}
+"enchant cost": {en: "Enchant Cost", zh_cn: "附魔费用", zh_tw: "附魔費用"}
+"enchant tokens": {en: "Enchant Tokens", zh_cn: "附魔代币", zh_tw: "附魔代幣"}
+"enchant slots": {en: "Enchant Slots", zh_cn: "附魔槽位", zh_tw: "附魔欄位"}
+"enchant dust": {en: "Enchant Dust", zh_cn: "附魔粉尘", zh_tw: "附魔粉塵"}
+"unlock level": {en: "Unlock Level", zh_cn: "解锁等级", zh_tw: "解鎖等級"}
+"max level": {en: "Max Level", zh_cn: "等级上限", zh_tw: "等級上限"}
+"current level": {en: "Current Level", zh_cn: "当前等级", zh_tw: "目前等級"}
+"levels to buy": {en: "Levels to Buy", zh_cn: "购买等级数", zh_tw: "購買等級數"}
+"upgrade cost": {en: "Upgrade Cost", zh_cn: "升级费用", zh_tw: "升級費用"}
+"upgrade price": {en: "Upgrade Price", zh_cn: "升级价格", zh_tw: "升級價格"}
+"upgrade all": {en: "Upgrade All", zh_cn: "全部升级", zh_tw: "全部升級"}
+"max upgrade": {en: "Max Upgrade", zh_cn: "升至可用最高级", zh_tw: "升至可用最高級"}
+"refund enchants": {en: "Refund Enchants", zh_cn: "返还附魔费用", zh_tw: "退還附魔費用"}
+"activation chance": {en: "Activation Chance", zh_cn: "触发概率", zh_tw: "觸發機率"}
+"proc chance": {en: "Proc Chance", zh_cn: "触发几率", zh_tw: "觸發機率"}
+"proc rate": {en: "Proc Rate", zh_cn: "触发率", zh_tw: "觸發率"}
+"success chance": {en: "Success Chance", zh_cn: "成功率", zh_tw: "成功率"}
+"failure chance": {en: "Failure Chance", zh_cn: "失败率", zh_tw: "失敗率"}
+"destroy chance": {en: "Destroy Chance", zh_cn: "损毁概率", zh_tw: "損毀機率"}
+"money finder": {en: "Money Finder", zh_cn: "金钱搜寻", zh_tw: "金錢搜尋"}
+"gem finder": {en: "Gem Finder", zh_cn: "宝石搜寻", zh_tw: "寶石搜尋"}
+"key finder": {en: "Key Finder", zh_cn: "钥匙搜寻", zh_tw: "鑰匙搜尋"}
+"crystal finder": {en: "Crystal Finder", zh_cn: "水晶搜寻", zh_tw: "水晶搜尋"}
+"shard finder": {en: "Shard Finder", zh_cn: "碎片搜寻", zh_tw: "碎片搜尋"}
+"crate finder": {en: "Crate Finder", zh_cn: "宝箱搜寻", zh_tw: "寶箱搜尋"}
+"xp finder": {en: "XP Finder", zh_cn: "经验搜寻", zh_tw: "經驗搜尋"}
+"lucky miner": {en: "Lucky Miner", zh_cn: "幸运矿工", zh_tw: "幸運礦工"}
+"treasure hunter": {en: "Treasure Hunter", zh_cn: "寻宝猎人", zh_tw: "尋寶獵人"}
+"token greed": {en: "Token Greed", zh_cn: "代币贪婪", zh_tw: "代幣貪婪"}
+"greed": {en: "Greed", zh_cn: "贪婪", zh_tw: "貪婪"}
+"excavator": {en: "Excavator", zh_cn: "挖掘机", zh_tw: "挖掘機"}
+"laser": {en: "Laser", zh_cn: "激光", zh_tw: "雷射"}
+"drill": {en: "Drill", zh_cn: "钻探", zh_tw: "鑽探"}
+"nuke": {en: "Nuke", zh_cn: "核爆", zh_tw: "核爆"}
+"vein miner": {en: "Vein Miner", zh_cn: "连锁挖矿", zh_tw: "連鎖挖礦"}
+"veinminer": {en: "VeinMiner", zh_cn: "连锁挖矿", zh_tw: "連鎖挖礦"}
+"layer breaker": {en: "Layer Breaker", zh_cn: "整层破坏", zh_tw: "整層破壞"}
+"block multiplier": {en: "Block Multiplier", zh_cn: "方块倍率", zh_tw: "方塊倍率"}
+"double drops": {en: "Double Drops", zh_cn: "双倍掉落", zh_tw: "雙倍掉落"}
+"auto repair": {en: "Auto Repair", zh_cn: "自动修理", zh_tw: "自動修理"}
+"auto pickup": {en: "Auto Pickup", zh_cn: "自动拾取", zh_tw: "自動拾取"}
+"auto block": {en: "Auto Block", zh_cn: "自动压块", zh_tw: "自動壓塊"}
+"autosmelt": {en: "Auto Smelt", zh_cn: "自动熔炼", zh_tw: "自動熔煉"}
+"mine bomb": {en: "Mine Bomb", zh_cn: "矿区炸弹", zh_tw: "礦區炸彈"}
+"mine bombs": {en: "Mine Bombs", zh_cn: "矿区炸弹", zh_tw: "礦區炸彈"}
+"block radius": {en: "Block Radius", zh_cn: "方块半径", zh_tw: "方塊半徑"}
+
+# 背包、自动出售与多货币收益
+"backpack": {en: "Backpack", zh_cn: "矿物背包", zh_tw: "礦物背包"}
+"backpack menu": {en: "Backpack Menu", zh_cn: "背包菜单", zh_tw: "背包選單"}
+"backpack level": {en: "Backpack Level", zh_cn: "背包等级", zh_tw: "背包等級"}
+"backpack size": {en: "Backpack Size", zh_cn: "背包大小", zh_tw: "背包大小"}
+"backpack storage": {en: "Backpack Storage", zh_cn: "背包存储空间", zh_tw: "背包儲存空間"}
+"backpack upgrades": {en: "Backpack Upgrades", zh_cn: "背包升级", zh_tw: "背包升級"}
+"upgrade backpack": {en: "Upgrade Backpack", zh_cn: "升级背包", zh_tw: "升級背包"}
+"open backpack": {en: "Open Backpack", zh_cn: "打开背包", zh_tw: "開啟背包"}
+"empty backpack": {en: "Empty Backpack", zh_cn: "清空背包", zh_tw: "清空背包"}
+"sell backpack": {en: "Sell Backpack", zh_cn: "出售背包内物品", zh_tw: "出售背包內物品"}
+"backpack value": {en: "Backpack Value", zh_cn: "背包内物品总价", zh_tw: "背包內物品總價"}
+"backpack is full": {en: "Backpack is full", zh_cn: "矿物背包已满", zh_tw: "礦物背包已滿"}
+"full inventory alert": {en: "Full Inventory Alert", zh_cn: "满背包提醒", zh_tw: "背包已滿提醒"}
+"inventory value": {en: "Inventory Value", zh_cn: "物品栏总价", zh_tw: "物品欄總價"}
+"storage capacity": {en: "Storage Capacity", zh_cn: "存储容量", zh_tw: "儲存容量"}
+"available space": {en: "Available Space", zh_cn: "可用空间", zh_tw: "可用空間"}
+"used space": {en: "Used Space", zh_cn: "已用空间", zh_tw: "已用空間"}
+"sell menu": {en: "Sell Menu", zh_cn: "出售菜单", zh_tw: "出售選單"}
+"sell shop": {en: "Sell Shop", zh_cn: "矿物收购站", zh_tw: "礦物收購站"}
+"sell wand": {en: "Sell Wand", zh_cn: "出售魔杖", zh_tw: "出售魔杖"}
+"sell chest": {en: "Sell Chest", zh_cn: "出售箱", zh_tw: "出售箱"}
+"sell backpack contents": {en: "Sell Backpack Contents", zh_cn: "出售背包内全部物品", zh_tw: "出售背包內所有物品"}
+"sellall": {en: "Sell All", zh_cn: "出售全部矿物", zh_tw: "出售所有礦物"}
+"sell price multiplier": {en: "Sell Price Multiplier", zh_cn: "售价倍率", zh_tw: "售價倍率"}
+"sell booster": {en: "Sell Booster", zh_cn: "出售加成", zh_tw: "出售加成"}
+"auto sell interval": {en: "Auto Sell Interval", zh_cn: "自动出售间隔", zh_tw: "自動出售間隔"}
+"autosell interval": {en: "AutoSell Interval", zh_cn: "自动出售间隔", zh_tw: "自動出售間隔"}
+"autosell enabled": {en: "AutoSell Enabled", zh_cn: "已开启自动出售", zh_tw: "已開啟自動出售"}
+"autosell disabled": {en: "AutoSell Disabled", zh_cn: "已关闭自动出售", zh_tw: "已關閉自動出售"}
+"toggle autosell": {en: "Toggle AutoSell", zh_cn: "切换自动出售", zh_tw: "切換自動出售"}
+"sell summary": {en: "Sell Summary", zh_cn: "出售统计", zh_tw: "出售統計"}
+"items sold": {en: "Items Sold", zh_cn: "已出售物品数", zh_tw: "已出售物品數"}
+"blocks sold": {en: "Blocks Sold", zh_cn: "已出售方块数", zh_tw: "已出售方塊數"}
+"total earned": {en: "Total Earned", zh_cn: "累计收益", zh_tw: "累計收益"}
+"money earned": {en: "Money Earned", zh_cn: "金钱收益", zh_tw: "金錢收益"}
+"tokens earned": {en: "Tokens Earned", zh_cn: "代币收益", zh_tw: "代幣收益"}
+"money multiplier": {en: "Money Multiplier", zh_cn: "金钱倍率", zh_tw: "金錢倍率"}
+"token multiplier": {en: "Token Multiplier", zh_cn: "代币倍率", zh_tw: "代幣倍率"}
+"gem multiplier": {en: "Gem Multiplier", zh_cn: "宝石倍率", zh_tw: "寶石倍率"}
+"xp multiplier": {en: "XP Multiplier", zh_cn: "经验倍率", zh_tw: "經驗倍率"}
+"money booster": {en: "Money Booster", zh_cn: "金钱加成", zh_tw: "金錢加成"}
+"token booster": {en: "Token Booster", zh_cn: "代币加成", zh_tw: "代幣加成"}
+"gem booster": {en: "Gem Booster", zh_cn: "宝石加成", zh_tw: "寶石加成"}
+"personal booster": {en: "Personal Booster", zh_cn: "个人加成", zh_tw: "個人加成"}
+"global booster": {en: "Global Booster", zh_cn: "全服加成", zh_tw: "全服加成"}
+"active boosters": {en: "Active Boosters", zh_cn: "生效中的加成", zh_tw: "生效中的加成"}
+"gem balance": {en: "Gem Balance", zh_cn: "宝石余额", zh_tw: "寶石餘額"}
+"gem shop": {en: "Gem Shop", zh_cn: "宝石商店", zh_tw: "寶石商店"}
+"crystals": {en: "Crystals", zh_cn: "水晶", zh_tw: "水晶"}
+"crystal balance": {en: "Crystal Balance", zh_cn: "水晶余额", zh_tw: "水晶餘額"}
+"crystal shop": {en: "Crystal Shop", zh_cn: "水晶商店", zh_tw: "水晶商店"}
+"shards": {en: "Shards", zh_cn: "碎片", zh_tw: "碎片"}
+"shard balance": {en: "Shard Balance", zh_cn: "碎片余额", zh_tw: "碎片餘額"}
+"shard shop": {en: "Shard Shop", zh_cn: "碎片商店", zh_tw: "碎片商店"}
+"orbs": {en: "Orbs", zh_cn: "宝珠", zh_tw: "寶珠"}
+"orb balance": {en: "Orb Balance", zh_cn: "宝珠余额", zh_tw: "寶珠餘額"}
+"orb shop": {en: "Orb Shop", zh_cn: "宝珠商店", zh_tw: "寶珠商店"}
+
+# 帮派、牢房、矿工与宝箱
+"gang": {en: "Gang", zh_cn: "帮派", zh_tw: "幫派"}
+"gang menu": {en: "Gang Menu", zh_cn: "帮派菜单", zh_tw: "幫派選單"}
+"gang name": {en: "Gang Name", zh_cn: "帮派名称", zh_tw: "幫派名稱"}
+"gang tag": {en: "Gang Tag", zh_cn: "帮派标签", zh_tw: "幫派標籤"}
+"gang rank": {en: "Gang Rank", zh_cn: "帮派职位", zh_tw: "幫派職位"}
+"gang level": {en: "Gang Level", zh_cn: "帮派等级", zh_tw: "幫派等級"}
+"gang bank": {en: "Gang Bank", zh_cn: "帮派银行", zh_tw: "幫派銀行"}
+"gang balance": {en: "Gang Balance", zh_cn: "帮派资金", zh_tw: "幫派資金"}
+"gang vault": {en: "Gang Vault", zh_cn: "帮派仓库", zh_tw: "幫派倉庫"}
+"gang home": {en: "Gang Home", zh_cn: "帮派据点", zh_tw: "幫派據點"}
+"gang chat": {en: "Gang Chat", zh_cn: "帮派聊天", zh_tw: "幫派聊天"}
+"gang invite": {en: "Gang Invite", zh_cn: "帮派邀请", zh_tw: "幫派邀請"}
+"gang upgrades": {en: "Gang Upgrades", zh_cn: "帮派升级", zh_tw: "幫派升級"}
+"gang top": {en: "Gang Top", zh_cn: "帮派排行榜", zh_tw: "幫派排行榜"}
+"gang points": {en: "Gang Points", zh_cn: "帮派积分", zh_tw: "幫派積分"}
+"create gang": {en: "Create Gang", zh_cn: "创建帮派", zh_tw: "建立幫派"}
+"join gang": {en: "Join Gang", zh_cn: "加入帮派", zh_tw: "加入幫派"}
+"leave gang": {en: "Leave Gang", zh_cn: "退出帮派", zh_tw: "退出幫派"}
+"disband gang": {en: "Disband Gang", zh_cn: "解散帮派", zh_tw: "解散幫派"}
+"prison cell": {en: "Prison Cell", zh_cn: "牢房", zh_tw: "牢房"}
+"cell owner": {en: "Cell Owner", zh_cn: "牢房主人", zh_tw: "牢房主人"}
+"cell members": {en: "Cell Members", zh_cn: "牢房成员", zh_tw: "牢房成員"}
+"cell rent": {en: "Cell Rent", zh_cn: "牢房租金", zh_tw: "牢房租金"}
+"cell upgrades": {en: "Cell Upgrades", zh_cn: "牢房升级", zh_tw: "牢房升級"}
+"rent cell": {en: "Rent Cell", zh_cn: "租用牢房", zh_tw: "租用牢房"}
+"mining robot": {en: "Mining Robot", zh_cn: "挖矿机器人", zh_tw: "挖礦機器人"}
+"robot level": {en: "Robot Level", zh_cn: "机器人等级", zh_tw: "機器人等級"}
+"robot fuel": {en: "Robot Fuel", zh_cn: "机器人燃料", zh_tw: "機器人燃料"}
+"robot storage": {en: "Robot Storage", zh_cn: "机器人储物仓", zh_tw: "機器人儲物倉"}
+"offline earnings": {en: "Offline Earnings", zh_cn: "离线收益", zh_tw: "離線收益"}
+"mining pet": {en: "Mining Pet", zh_cn: "挖矿宠物", zh_tw: "挖礦寵物"}
+"pet multiplier": {en: "Pet Multiplier", zh_cn: "宠物倍率", zh_tw: "寵物倍率"}
+"pet level": {en: "Pet Level", zh_cn: "宠物等级", zh_tw: "寵物等級"}
+"crate key": {en: "Crate Key", zh_cn: "宝箱钥匙", zh_tw: "寶箱鑰匙"}
+"crate keys": {en: "Crate Keys", zh_cn: "宝箱钥匙", zh_tw: "寶箱鑰匙"}
+"virtual keys": {en: "Virtual Keys", zh_cn: "虚拟钥匙", zh_tw: "虛擬鑰匙"}
+"vote key": {en: "Vote Key", zh_cn: "投票钥匙", zh_tw: "投票鑰匙"}
+"vote crate": {en: "Vote Crate", zh_cn: "投票宝箱", zh_tw: "投票寶箱"}
+"mining crate": {en: "Mining Crate", zh_cn: "挖矿宝箱", zh_tw: "挖礦寶箱"}
+"mining key": {en: "Mining Key", zh_cn: "挖矿钥匙", zh_tw: "挖礦鑰匙"}
+"key all": {en: "Key All", zh_cn: "全服发放钥匙", zh_tw: "全服發放鑰匙"}
+"keyall": {en: "KeyAll", zh_cn: "全服发放钥匙", zh_tw: "全服發放鑰匙"}
+
+# 离线矿工、凭证与常用插件短写
+"auto miner": {en: "Auto Miner", zh_cn: "自动矿工", zh_tw: "自動礦工"}
+"autominer": {en: "Auto Miner", zh_cn: "自动矿工", zh_tw: "自動礦工"}
+"auto miner time": {en: "Auto Miner Time", zh_cn: "自动挖矿时长", zh_tw: "自動挖礦時長"}
+"auto miner fuel": {en: "Auto Miner Fuel", zh_cn: "自动矿工燃料", zh_tw: "自動礦工燃料"}
+"offline miner": {en: "Offline Miner", zh_cn: "离线矿工", zh_tw: "離線礦工"}
+"mine voucher": {en: "Mine Voucher", zh_cn: "矿区兑换券", zh_tw: "礦區兌換券"}
+"rank voucher": {en: "Rank Voucher", zh_cn: "等级兑换券", zh_tw: "等級兌換券"}
+"private mine settings": {en: "Private Mine Settings", zh_cn: "私人矿区设置", zh_tw: "私人礦區設定"}
+"rankup confirmation": {en: "Rankup Confirmation", zh_cn: "确认晋级", zh_tw: "確認晉級"}
+"prestige confirmation": {en: "Prestige Confirmation", zh_cn: "确认转生", zh_tw: "確認轉生"}
+"pickaxe multiplier": {en: "Pickaxe Multiplier", zh_cn: "镐子倍率", zh_tw: "鎬子倍率"}
+"gang prestige": {en: "Gang Prestige", zh_cn: "帮派转生", zh_tw: "幫派轉生"}
+"rank-up": {en: "Rank Up", zh_cn: "晋级", zh_tw: "晉級"}
+"tokenfinder": {en: "Token Finder", zh_cn: "代币搜寻", zh_tw: "代幣搜尋"}
+"keyfinder": {en: "Key Finder", zh_cn: "钥匙搜寻", zh_tw: "鑰匙搜尋"}
+"gemfinder": {en: "Gem Finder", zh_cn: "宝石搜寻", zh_tw: "寶石搜尋"}
+"moneyfinder": {en: "Money Finder", zh_cn: "金钱搜寻", zh_tw: "金錢搜尋"}
+"autopickup": {en: "Auto Pickup", zh_cn: "自动拾取", zh_tw: "自動拾取"}
+"autoblock": {en: "Auto Block", zh_cn: "自动压块", zh_tw: "自動壓塊"}
+"autorepair": {en: "Auto Repair", zh_cn: "自动修理", zh_tw: "自動修理"}

@@ -1,0 +1,62 @@
+# 起床战争 · 队伍、床与重生
+"bedwars": {en: "BedWars", zh_cn: "起床战争", zh_tw: "起床戰爭"}
+"bed wars": {en: "BedWars", zh_cn: "起床战争", zh_tw: "起床戰爭"}
+"solo bedwars": {en: "Solo BedWars", zh_cn: "单人起床战争", zh_tw: "單人起床戰爭"}
+"doubles": {en: "Doubles", zh_cn: "双人模式", zh_tw: "雙人模式"}
+"triples": {en: "Triples", zh_cn: "三人模式", zh_tw: "三人模式"}
+"squads": {en: "Squads", zh_cn: "四人模式", zh_tw: "四人模式"}
+"team selector": {en: "Team Selector", zh_cn: "队伍选择器", zh_tw: "隊伍選擇器"}
+"teams remaining": {en: "Teams Remaining", zh_cn: "剩余队伍", zh_tw: "剩餘隊伍"}
+"bed defense": {en: "Bed Defense", zh_cn: "护床工事", zh_tw: "護床工事"}
+"protect your bed": {en: "Protect Your Bed", zh_cn: "保护你的床", zh_tw: "保護你的床"}
+"destroy enemy beds": {en: "Destroy Enemy Beds", zh_cn: "摧毁敌方的床", zh_tw: "摧毀敵方的床"}
+"bed destroyed": {en: "Bed Destroyed", zh_cn: "床已被摧毁", zh_tw: "床已被摧毀"}
+"your bed has been destroyed": {en: "Your bed has been destroyed", zh_cn: "你的床已被摧毁", zh_tw: "你的床已被摧毀"}
+"you can no longer respawn": {en: "You can no longer respawn", zh_cn: "你无法再重生", zh_tw: "你無法再重生"}
+"you will respawn in": {en: "You will respawn in", zh_cn: "距离重生还有", zh_tw: "距離重生還有"}
+"respawning in": {en: "Respawning in", zh_cn: "重生倒计时", zh_tw: "重生倒數"}
+"beds broken": {en: "Beds Broken", zh_cn: "拆床数", zh_tw: "拆床數"}
+"beds destroyed": {en: "Beds Destroyed", zh_cn: "摧毁的床数", zh_tw: "摧毀的床數"}
+"bed destruction": {en: "Bed Destruction", zh_cn: "摧毁所有床", zh_tw: "摧毀所有床"}
+"final kill": {en: "Final Kill", zh_cn: "最终击杀", zh_tw: "最終擊殺"}
+"final kills": {en: "Final Kills", zh_cn: "最终击杀数", zh_tw: "最終擊殺數"}
+"final deaths": {en: "Final Deaths", zh_cn: "最终死亡次数", zh_tw: "最終死亡次數"}
+"team eliminated": {en: "Team Eliminated", zh_cn: "队伍已淘汰", zh_tw: "隊伍已淘汰"}
+"sudden death": {en: "Sudden Death", zh_cn: "决胜阶段", zh_tw: "決勝階段"}
+
+# 商店与资源点
+"item shop": {en: "Item Shop", zh_cn: "物品商店", zh_tw: "物品商店"}
+"quick buy": {en: "Quick Buy", zh_cn: "快速购买", zh_tw: "快速購買"}
+"favorites": {en: "Favorites", zh_cn: "收藏夹", zh_tw: "收藏清單"}
+"permanent armor": {en: "Permanent Armor", zh_cn: "永久护甲", zh_tw: "永久盔甲"}
+"permanent shears": {en: "Permanent Shears", zh_cn: "永久剪刀", zh_tw: "永久剪刀"}
+"blast-proof glass": {en: "Blast-Proof Glass", zh_cn: "防爆玻璃", zh_tw: "防爆玻璃"}
+"bridge egg": {en: "Bridge Egg", zh_cn: "搭桥蛋", zh_tw: "搭橋蛋"}
+"dream defender": {en: "Dream Defender", zh_cn: "梦境守卫", zh_tw: "夢境守衛"}
+"bed bug": {en: "Bed Bug", zh_cn: "蠹虫弹", zh_tw: "蠹魚彈"}
+"resource generator": {en: "Resource Generator", zh_cn: "资源生成器", zh_tw: "資源生成器"}
+"iron generator": {en: "Iron Generator", zh_cn: "铁锭生成点", zh_tw: "鐵錠生成點"}
+"gold generator": {en: "Gold Generator", zh_cn: "金锭生成点", zh_tw: "金錠生成點"}
+"diamond generator": {en: "Diamond Generator", zh_cn: "钻石生成点", zh_tw: "鑽石生成點"}
+"emerald generator": {en: "Emerald Generator", zh_cn: "绿宝石生成点", zh_tw: "綠寶石生成點"}
+"spawns in": {en: "Spawns in", zh_cn: "距离生成还有", zh_tw: "距離生成還有"}
+
+# 团队升级与陷阱
+"team upgrades": {en: "Team Upgrades", zh_cn: "团队升级", zh_tw: "團隊升級"}
+"solo upgrades": {en: "Solo Upgrades", zh_cn: "个人升级", zh_tw: "個人升級"}
+"sharpened swords": {en: "Sharpened Swords", zh_cn: "锋利宝剑", zh_tw: "鋒利寶劍"}
+"reinforced armor": {en: "Reinforced Armor", zh_cn: "强化护甲", zh_tw: "強化盔甲"}
+"maniac miner": {en: "Maniac Miner", zh_cn: "疯狂矿工", zh_tw: "瘋狂礦工"}
+"iron forge": {en: "Iron Forge", zh_cn: "铁熔炉", zh_tw: "鐵熔爐"}
+"golden forge": {en: "Golden Forge", zh_cn: "金熔炉", zh_tw: "黃金熔爐"}
+"emerald forge": {en: "Emerald Forge", zh_cn: "绿宝石熔炉", zh_tw: "綠寶石熔爐"}
+"molten forge": {en: "Molten Forge", zh_cn: "熔岩熔炉", zh_tw: "熔岩熔爐"}
+"heal pool": {en: "Heal Pool", zh_cn: "治愈池", zh_tw: "治癒池"}
+"dragon buff": {en: "Dragon Buff", zh_cn: "末影龙增援", zh_tw: "終界龍增援"}
+"buy a trap": {en: "Buy a Trap", zh_cn: "购买陷阱", zh_tw: "購買陷阱"}
+"trap queue": {en: "Trap Queue", zh_cn: "陷阱队列", zh_tw: "陷阱佇列"}
+"trap triggered": {en: "Trap Triggered", zh_cn: "陷阱已触发", zh_tw: "陷阱已觸發"}
+"it's a trap": {en: "It's a Trap", zh_cn: "这是个陷阱", zh_tw: "這是個陷阱"}
+"alarm trap": {en: "Alarm Trap", zh_cn: "警报陷阱", zh_tw: "警報陷阱"}
+"miner fatigue trap": {en: "Miner Fatigue Trap", zh_cn: "挖掘疲劳陷阱", zh_tw: "挖掘疲勞陷阱"}
+"counter-offensive trap": {en: "Counter-Offensive Trap", zh_cn: "反攻陷阱", zh_tw: "反攻陷阱"}

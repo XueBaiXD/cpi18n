@@ -1,0 +1,359 @@
+package releaseverify;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ConstantDynamic;
+import org.objectweb.asm.Handle;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.MultiANewArrayInsnNode;
+import org.objectweb.asm.tree.TypeInsnNode;
+
+/**
+ * Checks symbolic references in release instructions against the FULL application classpath.
+ * Does not execute initializers, bootstraps or receiver dispatch; not an optional-API absence probe.
+ * @author XueBaiXD
+ */
+public final class LinkCheck {
+    private static final String OBJECT = "java/lang/Object";
+    private final ClassLoader loader = LinkCheck.class.getClassLoader();
+    private final int major = (int) Double.parseDouble(System.getProperty("java.class.version"));
+    private final Map<String, ClassNode> metadata = new HashMap<String, ClassNode>();
+    private long instructions, fieldInstructions, methodInstructions, indyInstructions, handleReferences;
+
+    private LinkCheck() { }
+
+    public static void check(JarFile release, Set<String> binaryNames) throws Exception {
+        require(!binaryNames.isEmpty(), "no release classes selected for linkage checks");
+        LinkCheck checker = new LinkCheck();
+        for (String binary : new TreeSet<String>(binaryNames)) {
+            try {
+                checker.scan(release, binary.replace('.', '/'));
+            } catch (Exception ex) {
+                throw context("[link] " + release.getName() + "!" + binary + " (instructions visited: " + checker.instructions + ")", ex);
+            }
+        }
+        System.out.println("[link] classes=" + binaryNames.size() + " instructions=" + checker.instructions
+                + " method-instructions=" + checker.methodInstructions + " field-instructions=" + checker.fieldInstructions
+                + " invokedynamic=" + checker.indyInstructions + " handle-references=" + checker.handleReferences);
+    }
+
+    private void scan(JarFile release, String name) throws IOException {
+        JarEntry entry = release.getJarEntry(name + ".class");
+        require(entry != null && !entry.isDirectory(), "missing release class " + name);
+        ClassNode caller;
+        try (InputStream jar = release.getInputStream(entry); InputStream runtime = resource(name)) {
+            byte[] bytes = readBytes(jar);
+            require(Arrays.equals(bytes, readBytes(runtime)), "runtime resource differs from supplied release: " + name);
+            caller = parse(name, new ClassReader(bytes), ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        }
+        metadata.put(name, caller);
+        for (MethodNode method : caller.methods) {
+            int index = 0;
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                int opcode = insn.getOpcode();
+                if (opcode < 0) continue; // Labels, frames and line numbers are not instructions.
+                index++;
+                instructions++;
+                try {
+                    if (insn instanceof MethodInsnNode) {
+                        MethodInsnNode m = (MethodInsnNode) insn;
+                        methodInstructions++;
+                        member(caller, method, opcode, m.owner, m.name, m.desc, m.itf, false);
+                    } else if (insn instanceof FieldInsnNode) {
+                        FieldInsnNode f = (FieldInsnNode) insn;
+                        fieldInstructions++;
+                        member(caller, method, opcode, f.owner, f.name, f.desc, false, false);
+                    } else if (insn instanceof InvokeDynamicInsnNode) {
+                        InvokeDynamicInsnNode d = (InvokeDynamicInsnNode) insn;
+                        indyInstructions++;
+                        try {
+                            checkType(caller, Type.getMethodType(d.desc), true);
+                            handle(caller, method, d.bsm);
+                            for (Object arg : d.bsmArgs) constant(caller, method, arg);
+                        } catch (Exception ex) {
+                            throw context("invokedynamic " + d.name + d.desc, ex);
+                        }
+                    } else if (insn instanceof LdcInsnNode) {
+                        constant(caller, method, ((LdcInsnNode) insn).cst);
+                    } else if (insn instanceof TypeInsnNode) {
+                        String target = ((TypeInsnNode) insn).desc;
+                        checkType(caller, Type.getObjectType(target), true);
+                        if (opcode == Opcodes.NEW) {
+                            require(!target.startsWith("[") && (type(target).access & (Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT)) == 0,
+                                    "NEW of non-instantiable type " + target);
+                        }
+                    } else if (insn instanceof MultiANewArrayInsnNode) {
+                        checkType(caller, Type.getType(((MultiANewArrayInsnNode) insn).desc), true);
+                    }
+                } catch (Exception ex) {
+                    throw context(name + "." + method.name + method.desc + " instruction #" + index + " (opcode " + opcode + ")", ex);
+                }
+            }
+        }
+    }
+
+    private void constant(ClassNode caller, MethodNode site, Object value) throws IOException {
+        if (value instanceof Handle) {
+            handle(caller, site, (Handle) value);
+        } else if (value instanceof Type) {
+            checkType(caller, (Type) value, true);
+        } else if (value instanceof ConstantDynamic) {
+            ConstantDynamic d = (ConstantDynamic) value;
+            try {
+                checkType(caller, Type.getType(d.getDescriptor()), true);
+                handle(caller, site, d.getBootstrapMethod());
+                for (int i = 0; i < d.getBootstrapMethodArgumentCount(); i++) constant(caller, site, d.getBootstrapMethodArgument(i));
+            } catch (Exception ex) {
+                throw context("dynamic constant " + d.getName() + ":" + d.getDescriptor(), ex);
+            }
+        } else {
+            require(value instanceof String || value instanceof Integer || value instanceof Long
+                    || value instanceof Float || value instanceof Double, "unexpected constant " + value);
+        }
+    }
+
+    private void handle(ClassNode caller, MethodNode site, Handle h) throws IOException {
+        int op;
+        switch (h.getTag()) {
+            case Opcodes.H_GETFIELD: op = Opcodes.GETFIELD; break;
+            case Opcodes.H_GETSTATIC: op = Opcodes.GETSTATIC; break;
+            case Opcodes.H_PUTFIELD: op = Opcodes.PUTFIELD; break;
+            case Opcodes.H_PUTSTATIC: op = Opcodes.PUTSTATIC; break;
+            case Opcodes.H_INVOKEVIRTUAL: op = Opcodes.INVOKEVIRTUAL; break;
+            case Opcodes.H_INVOKEINTERFACE: op = Opcodes.INVOKEINTERFACE; break;
+            case Opcodes.H_INVOKESTATIC: op = Opcodes.INVOKESTATIC; break;
+            case Opcodes.H_INVOKESPECIAL: case Opcodes.H_NEWINVOKESPECIAL: op = Opcodes.INVOKESPECIAL; break;
+            default: throw new IllegalStateException("unknown handle kind " + h);
+        }
+        require((h.getTag() == Opcodes.H_NEWINVOKESPECIAL) == "<init>".equals(h.getName()), "invalid constructor handle " + h);
+        handleReferences++;
+        member(caller, site, op, h.getOwner(), h.getName(), h.getDesc(), h.isInterface(), true);
+    }
+
+    private void member(ClassNode caller, MethodNode site, int op, String owner, String name, String desc,
+                        boolean interfaceRef, boolean viaHandle) throws IOException {
+        try {
+            boolean field = op == Opcodes.GETFIELD || op == Opcodes.GETSTATIC || op == Opcodes.PUTFIELD || op == Opcodes.PUTSTATIC;
+            boolean wantStatic = op == Opcodes.GETSTATIC || op == Opcodes.PUTSTATIC || op == Opcodes.INVOKESTATIC;
+            Type signature = Type.getType(desc);
+            require((signature.getSort() == Type.METHOD) == !field && signature.getSort() != Type.VOID, "wrong descriptor kind");
+            // A public API can legally return a package-private type. Require descriptor types to exist,
+            // but do not impose symbolic-owner accessibility on an ordinary member's parameter/return types.
+            checkType(caller, signature, viaHandle);
+            checkType(caller, Type.getObjectType(owner), true);
+            boolean array = owner.startsWith("[");
+            require(!array || op == Opcodes.INVOKEVIRTUAL, "array owner requires a virtual Object method");
+            ClassNode symbol = type(array ? OBJECT : owner);
+            Member found;
+            if (field) {
+                found = field(symbol, name, desc, new HashSet<String>());
+            } else {
+                boolean iface = isInterface(symbol);
+                require(interfaceRef == iface && !(iface && op == Opcodes.INVOKEVIRTUAL) && !(!iface && op == Opcodes.INVOKEINTERFACE),
+                        "method reference kind does not match " + (iface ? "interface" : "class") + " owner");
+                if ("<init>".equals(name)) {
+                    require(!iface && op == Opcodes.INVOKESPECIAL && signature.getReturnType().getSort() == Type.VOID, "invalid constructor invocation");
+                    found = declaredMethod(symbol, name, desc); // Constructors are never inherited.
+                } else {
+                    require(!name.startsWith("<"), "not an invocable method name");
+                    if (!viaHandle && op == Opcodes.INVOKESPECIAL) {
+                        boolean legal = iface ? symbol.name.equals(caller.name) || caller.interfaces.contains(symbol.name)
+                                : subtype(caller.name, symbol.name);
+                        require(legal, "invokespecial does not target this type, a superclass or a direct superinterface");
+                    }
+                    found = method(symbol, name, desc);
+                }
+            }
+            require(found != null, "no matching " + (field ? "field" : "method") + " with this descriptor");
+            require(((found.flags & Opcodes.ACC_STATIC) != 0) == wantStatic, "static/instance mismatch at declaration in " + found.owner.name);
+            // Arrays expose Object.clone()Ljava/lang/Object; as public, unlike Object's own declaration.
+            if (!(array && "clone".equals(name) && "()Ljava/lang/Object;".equals(desc))) checkAccess(caller, found);
+            if ((op == Opcodes.PUTFIELD || op == Opcodes.PUTSTATIC) && (found.flags & Opcodes.ACC_FINAL) != 0) {
+                require(!viaHandle && caller.name.equals(found.owner.name), "illegal write to final field of " + found.owner.name);
+                if ((caller.version & 0xffff) >= 53) require((wantStatic ? "<clinit>" : "<init>").equals(site.name), "final write outside initializer");
+            }
+        } catch (Exception ex) {
+            throw context((viaHandle ? "handle " : "") + owner + "." + name + " " + desc, ex);
+        }
+    }
+
+    // JVMS 5.4.3.2: the declaration, then direct superinterfaces recursively in order, then the superclass.
+    private Member field(ClassNode c, String name, String desc, Set<String> seen) throws IOException {
+        if (!seen.add(c.name)) return null;
+        for (FieldNode f : c.fields) if (name.equals(f.name) && desc.equals(f.desc)) return new Member(c, f.access);
+        for (String i : c.interfaces) {
+            Member m = field(type(i), name, desc, seen);
+            if (m != null) return m;
+        }
+        return !isInterface(c) && c.superName != null ? field(type(c.superName), name, desc, seen) : null;
+    }
+
+    private Member declaredMethod(ClassNode c, String name, String desc) {
+        for (MethodNode m : c.methods) if (name.equals(m.name) && desc.equals(m.desc)) return new Member(c, m.access);
+        // JVMS 2.9.3: these native varargs intrinsics have a different descriptor at each call site.
+        if ("java/lang/invoke/MethodHandle".equals(c.name) || "java/lang/invoke/VarHandle".equals(c.name)) {
+            int mask = Opcodes.ACC_NATIVE | Opcodes.ACC_VARARGS;
+            for (MethodNode m : c.methods) {
+                if (name.equals(m.name) && (m.access & mask) == mask && m.desc.startsWith("([Ljava/lang/Object;)")) return new Member(c, m.access);
+            }
+        }
+        return null;
+    }
+
+    private Member method(ClassNode owner, String name, String desc) throws IOException {
+        Deque<String> interfaces = new ArrayDeque<String>();
+        if (isInterface(owner)) {
+            Member own = declaredMethod(owner, name, desc);
+            if (own != null) return own;
+            Member object = declaredMethod(type(OBJECT), name, desc);
+            if (object != null && (object.flags & (Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC)) == Opcodes.ACC_PUBLIC) return object;
+            interfaces.addAll(owner.interfaces);
+        } else {
+            Set<String> visited = new HashSet<String>();
+            for (ClassNode c = owner; c != null; c = c.superName == null ? null : type(c.superName)) {
+                require(visited.add(c.name), "cyclic superclass hierarchy at " + c.name);
+                Member own = declaredMethod(c, name, desc);
+                if (own != null) return own;
+                interfaces.addAll(c.interfaces);
+            }
+        }
+        // Inherited interface methods exclude private/static declarations. Resolve a unique most-specific
+        // default first; otherwise the JVM permits an arbitrary eligible declaration at symbolic resolution.
+        Map<String, Member> matches = new LinkedHashMap<String, Member>();
+        Set<String> visited = new HashSet<String>();
+        while (!interfaces.isEmpty()) {
+            String next = interfaces.removeFirst();
+            if (!visited.add(next)) continue;
+            ClassNode c = type(next);
+            Member m = declaredMethod(c, name, desc);
+            if (m != null && (m.flags & (Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC)) == 0) matches.put(next, m);
+            interfaces.addAll(c.interfaces);
+        }
+        if (matches.isEmpty()) return null;
+        if (matches.size() == 1) return matches.values().iterator().next();
+        Member uniqueDefault = null;
+        int defaults = 0;
+        for (Member m : matches.values()) {
+            if ((m.flags & Opcodes.ACC_ABSTRACT) != 0) continue;
+            boolean maximal = true;
+            for (String other : matches.keySet()) {
+                if (!other.equals(m.owner.name) && subtype(other, m.owner.name)) { maximal = false; break; }
+            }
+            if (maximal) { uniqueDefault = m; defaults++; }
+        }
+        return defaults == 1 ? uniqueDefault : matches.values().iterator().next();
+    }
+
+    private void checkAccess(ClassNode caller, Member m) throws IOException {
+        if ((m.flags & Opcodes.ACC_PUBLIC) != 0 || caller.name.equals(m.owner.name)) return;
+        boolean samePackage = pkg(caller.name).equals(pkg(m.owner.name));
+        boolean allowed = (m.flags & Opcodes.ACC_PRIVATE) != 0
+                ? samePackage && nestHost(caller).equals(nestHost(m.owner))
+                : samePackage || ((m.flags & Opcodes.ACC_PROTECTED) != 0 && subtype(caller.name, m.owner.name));
+        require(allowed, "member declared in " + m.owner.name + " is not accessible to " + caller.name);
+    }
+
+    private String nestHost(ClassNode c) throws IOException {
+        if ((c.version & 0xffff) < 55 || c.nestHostClass == null) return c.name;
+        ClassNode h = type(c.nestHostClass);
+        require((h.version & 0xffff) >= 55 && h.nestHostClass == null && pkg(c.name).equals(pkg(h.name))
+                && h.nestMembers != null && h.nestMembers.contains(c.name), "invalid nest host " + h.name + " for " + c.name);
+        return h.name;
+    }
+
+    private boolean subtype(String child, String parent) throws IOException {
+        Deque<String> pending = new ArrayDeque<String>();
+        Set<String> seen = new HashSet<String>();
+        pending.add(child);
+        while (!pending.isEmpty()) {
+            String next = pending.removeFirst();
+            if (parent.equals(next)) return true;
+            if (!seen.add(next)) continue;
+            ClassNode c = type(next);
+            if (c.superName != null) pending.addLast(c.superName);
+            pending.addAll(c.interfaces);
+        }
+        return false;
+    }
+
+    private void checkType(ClassNode caller, Type t, boolean access) throws IOException {
+        switch (t.getSort()) {
+            case Type.METHOD:
+                for (Type arg : t.getArgumentTypes()) checkType(caller, arg, access);
+                checkType(caller, t.getReturnType(), access);
+                break;
+            case Type.ARRAY: checkType(caller, t.getElementType(), access); break;
+            case Type.OBJECT:
+                ClassNode c = type(t.getInternalName());
+                require(!access || (c.access & Opcodes.ACC_PUBLIC) != 0 || pkg(caller.name).equals(pkg(c.name)),
+                        "type " + c.name + " is not accessible to " + caller.name);
+                break;
+            default: break; // primitive or void
+        }
+    }
+
+    private ClassNode type(String name) throws IOException {
+        ClassNode c = metadata.get(name);
+        if (c != null) return c;
+        try (InputStream in = resource(name)) {
+            c = parse(name, new ClassReader(in), ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        }
+        metadata.put(name, c);
+        return c;
+    }
+
+    private ClassNode parse(String name, ClassReader reader, int flags) {
+        require(name.equals(reader.getClassName()), "resource " + name + " declares " + reader.getClassName());
+        int version = reader.readUnsignedShort(6);
+        require(version <= major, "class " + name + " has major version " + version + ", runtime supports " + major);
+        ClassNode c = new ClassNode(Opcodes.ASM9);
+        reader.accept(c, flags);
+        return c;
+    }
+
+    private InputStream resource(String name) throws IOException {
+        InputStream in = loader.getResourceAsStream(name + ".class");
+        if (in == null) throw new IOException("missing runtime class resource " + name + ".class");
+        return in;
+    }
+
+    private static byte[] readBytes(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        for (int n; (n = in.read(buf)) != -1;) out.write(buf, 0, n);
+        return out.toByteArray();
+    }
+
+    private static String pkg(String name) { return name.substring(0, name.lastIndexOf('/') + 1); }
+    private static boolean isInterface(ClassNode c) { return (c.access & Opcodes.ACC_INTERFACE) != 0; }
+    private static IllegalStateException context(String at, Exception ex) { return new IllegalStateException(at + ": " + ex.getMessage(), ex); }
+    private static void require(boolean ok, String message) { if (!ok) throw new IllegalStateException(message); }
+    private static final class Member {
+        final ClassNode owner;
+        final int flags;
+        Member(ClassNode owner, int flags) { this.owner = owner; this.flags = flags; }
+    }
+}

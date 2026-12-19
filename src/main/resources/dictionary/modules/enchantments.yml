@@ -1,0 +1,64 @@
+# 附魔 · 操作与等级
+"enchantment": {en: "Enchantment", zh_cn: "附魔", zh_tw: "附魔"}
+"enchantments": {en: "Enchantments", zh_cn: "附魔列表", zh_tw: "附魔清單"}
+"custom enchantments": {en: "Custom Enchantments", zh_cn: "自定义附魔", zh_tw: "自訂附魔"}
+"enchantment table": {en: "Enchantment Table", zh_cn: "附魔台", zh_tw: "附魔台"}
+"enchanted book": {en: "Enchanted Book", zh_cn: "附魔书", zh_tw: "附魔書"}
+"enchantment level": {en: "Enchantment Level", zh_cn: "附魔等级", zh_tw: "附魔等級"}
+"required level": {en: "Required Level", zh_cn: "所需等级", zh_tw: "所需等級"}
+"maximum level": {en: "Maximum Level", zh_cn: "最高等级", zh_tw: "最高等級"}
+"experience cost": {en: "Experience Cost", zh_cn: "经验消耗", zh_tw: "經驗消耗"}
+"enchantment cost": {en: "Enchantment Cost", zh_cn: "附魔消耗", zh_tw: "附魔消耗"}
+"repair cost": {en: "Repair Cost", zh_cn: "修复费用", zh_tw: "修復費用"}
+"too expensive": {en: "Too Expensive", zh_cn: "过于昂贵", zh_tw: "過於昂貴"}
+"apply enchantment": {en: "Apply Enchantment", zh_cn: "应用附魔", zh_tw: "套用附魔"}
+"remove enchantment": {en: "Remove Enchantment", zh_cn: "移除附魔", zh_tw: "移除附魔"}
+"incompatible enchantments": {en: "Incompatible Enchantments", zh_cn: "互不兼容的附魔", zh_tw: "互不相容的附魔"}
+
+# 武器与弓弩
+"sharpness": {en: "Sharpness", zh_cn: "锋利", zh_tw: "鋒利"}
+"smite": {en: "Smite", zh_cn: "亡灵杀手", zh_tw: "不死剋星"}
+"bane of arthropods": {en: "Bane of Arthropods", zh_cn: "节肢杀手", zh_tw: "節肢剋星"}
+"knockback": {en: "Knockback", zh_cn: "击退", zh_tw: "擊退"}
+"fire aspect": {en: "Fire Aspect", zh_cn: "火焰附加", zh_tw: "燃燒"}
+"looting": {en: "Looting", zh_cn: "抢夺", zh_tw: "掠奪"}
+"sweeping edge": {en: "Sweeping Edge", zh_cn: "横扫之刃", zh_tw: "橫掃之刃"}
+"power": {en: "Power", zh_cn: "力量", zh_tw: "強力"}
+"punch": {en: "Punch", zh_cn: "冲击", zh_tw: "衝擊"}
+"flame": {en: "Flame", zh_cn: "火矢", zh_tw: "火焰箭"}
+"infinity": {en: "Infinity", zh_cn: "无限", zh_tw: "無限"}
+"multishot": {en: "Multishot", zh_cn: "多重射击", zh_tw: "分裂箭矢"}
+"quick charge": {en: "Quick Charge", zh_cn: "快速装填", zh_tw: "快速上弦"}
+"piercing": {en: "Piercing", zh_cn: "穿透", zh_tw: "貫穿"}
+"density": {en: "Density", zh_cn: "致密", zh_tw: "緻密"}
+"breach": {en: "Breach", zh_cn: "破甲", zh_tw: "破甲"}
+"wind burst": {en: "Wind Burst", zh_cn: "风爆", zh_tw: "風爆"}
+
+# 护甲与移动
+"protection": {en: "Protection", zh_cn: "保护", zh_tw: "保護"}
+"fire protection": {en: "Fire Protection", zh_cn: "火焰保护", zh_tw: "火焰保護"}
+"feather falling": {en: "Feather Falling", zh_cn: "摔落保护", zh_tw: "輕盈"}
+"blast protection": {en: "Blast Protection", zh_cn: "爆炸保护", zh_tw: "爆炸保護"}
+"projectile protection": {en: "Projectile Protection", zh_cn: "弹射物保护", zh_tw: "投射物保護"}
+"respiration": {en: "Respiration", zh_cn: "水下呼吸", zh_tw: "水中呼吸"}
+"aqua affinity": {en: "Aqua Affinity", zh_cn: "水下速掘", zh_tw: "親水性"}
+"thorns": {en: "Thorns", zh_cn: "荆棘", zh_tw: "尖刺"}
+"depth strider": {en: "Depth Strider", zh_cn: "深海探索者", zh_tw: "深海漫遊"}
+"frost walker": {en: "Frost Walker", zh_cn: "冰霜行者", zh_tw: "冰霜行者"}
+"soul speed": {en: "Soul Speed", zh_cn: "灵魂疾行", zh_tw: "靈魂疾走"}
+"swift sneak": {en: "Swift Sneak", zh_cn: "迅捷潜行", zh_tw: "迅捷潛行"}
+
+# 工具、钓竿、三叉戟与通用附魔
+"efficiency": {en: "Efficiency", zh_cn: "效率", zh_tw: "效率"}
+"silk touch": {en: "Silk Touch", zh_cn: "精准采集", zh_tw: "絲綢之觸"}
+"fortune": {en: "Fortune", zh_cn: "时运", zh_tw: "幸運"}
+"luck of the sea": {en: "Luck of the Sea", zh_cn: "海之眷顾", zh_tw: "海洋的祝福"}
+"lure": {en: "Lure", zh_cn: "饵钓", zh_tw: "魚餌"}
+"loyalty": {en: "Loyalty", zh_cn: "忠诚", zh_tw: "忠誠"}
+"impaling": {en: "Impaling", zh_cn: "穿刺", zh_tw: "魚叉"}
+"riptide": {en: "Riptide", zh_cn: "激流", zh_tw: "波濤"}
+"channeling": {en: "Channeling", zh_cn: "引雷", zh_tw: "喚雷"}
+"unbreaking": {en: "Unbreaking", zh_cn: "耐久", zh_tw: "耐久"}
+"mending": {en: "Mending", zh_cn: "经验修补", zh_tw: "修補"}
+"curse of binding": {en: "Curse of Binding", zh_cn: "绑定诅咒", zh_tw: "綁定詛咒"}
+"curse of vanishing": {en: "Curse of Vanishing", zh_cn: "消失诅咒", zh_tw: "消失詛咒"}

@@ -1,0 +1,423 @@
+# ================================================
+# cpi18n - 全局自动 i18n 翻译
+# 通过 packetevents 拦截发包，按玩家语言实时翻译
+# 原作者: SmallGodGold
+# 魔改 By XueBaiXD @ YanYuTingTeam
+# ================================================
+
+# 玩家首次进入服务器时使用的语言（必须在 languages 列表中）
+default-locale: zh_cn
+
+# 原文语言兜底：插件会按文本内容自动识别语言（中文/英文），
+# 只有无法识别时才使用这里的值
+source-locale: en_us
+
+# 启用的语言列表（同时决定 GUI 中的显示顺序）
+# 语言文件位于 plugins/cpi18n/lang/<语言>.yml
+languages:
+  - en_us
+  - zh_cn
+  - zh_tw
+
+# 语言文件中的 %prefix% 会替换为此前缀，末尾的空格用于分隔正文。
+messages:
+  prefix: "&3[&bcpi18n&3] &f"
+
+gui:
+  # GUI 行数（1–6，每行 9 格）。按 languages 顺序居中显示，翻页按钮位于末行两端。
+  rows: 3
+  # 是否用灰色玻璃板填充空槽位
+  filler: false
+
+# 玩家语言设置存储
+storage:
+  # mysql 或 memory
+  type: memory
+  mysql:
+    host: 127.0.0.1
+    port: 3306
+    database: cpi18n
+    username: cpi18n
+    password: ""  # 使用 MySQL 时仅在服务端数据目录填写
+    # 表名前缀，会自动创建 <前缀>players 玩家语言表
+    table-prefix: "cpi18n_"
+    use-ssl: false
+    connection-timeout-ms: 5000
+  # 最多缓存多少条翻译结果（内存与 temp.yml 长期缓存共用这个上限）
+  # 非聊天的远程译文会写入 plugins/cpi18n/temp.yml 长期保留，下次启动直接命中，
+  # 减少远程请求；聊天内容不会写入该文件。
+  cache-size: 15000
+  # 远程译文有效天数；0 表示不按时间过期。不会删除你的术语或玩家语言设置。
+  cache-days: 30
+
+translation:
+  # 是否启用翻译（关闭后只使用内置语言文件）
+  enabled: true
+  # dictionary：只用离线词典（不联网）
+  # hybrid：离线词典优先，词典无法完整翻译时再调用下方远程翻译
+  provider: hybrid
+  # 服务器类型：general（默认）和 custom 仅使用手选模块；其它预设先加载下列模块。
+  # prison: economy, enchantments, prison；bedwars: pvp, bedwars；skywars: pvp, skywars；survival: economy, enchantments。
+  # dictionary.modules 按原顺序追加，同名模块以最后一次为准。主词典自定义修改和增量词典仍优先。
+  server-profile: general
+  # 玩家下线后继续保护其 ID 的秒数，0–86400。在线 ID 始终受保护。
+  recent-player-seconds: 600
+  # 本地整句模板。{amount}、{player} 等名称与旧版 {0}–{9} 均只匹配已识别的值，不是任意文本通配符。
+  # 名称以英文字母开头，最多 32 个字母、数字或下划线。各语言变量一致、每个只用一次，可调整语序。
+  # 精确句式优先；常见单复数、助动词、倒计时单位、物品数量写法会自动匹配，保留原句末标点。
+  # 自定义列表替换默认列表，设为 [] 禁用。物品名、货币名等自定义术语先于模板处理。
+  templates:
+    # 固定提示也按完整句子匹配；不用写句尾的 !、。 等标点。
+    - {en: "You do not have enough money to rank up", zh_cn: "你的余额不足，无法晋级", zh_tw: "你的餘額不足，無法晉級"}
+    - {en: "You do not have enough coins to rank up", zh_cn: "你的金币不足，无法晋级", zh_tw: "你的金幣不足，無法晉級"}
+    - {en: "Click here to claim your daily reward", zh_cn: "点击这里领取每日奖励", zh_tw: "點擊這裡領取每日獎勵"}
+    # 挖矿与收益
+    - {en: "You mined {amount} blocks", zh_cn: "你挖掘了{amount}个方块", zh_tw: "你挖掘了{amount}個方塊"}
+    - {en: "You mined {amount} blocks and earned {money} coins", zh_cn: "你挖掘了{amount}个方块，获得{money}枚金币", zh_tw: "你挖掘了{amount}個方塊，獲得{money}枚金幣"}
+    - {en: "You mined {amount} blocks and earned {money}", zh_cn: "你挖掘了{amount}个方块，获得{money}", zh_tw: "你挖掘了{amount}個方塊，獲得{money}"}
+    - {en: "You earned {amount} coins", zh_cn: "你获得了{amount}枚金币", zh_tw: "你獲得了{amount}枚金幣"}
+    - {en: "You earned {amount} tokens", zh_cn: "你获得了{amount}枚代币", zh_tw: "你獲得了{amount}枚代幣"}
+    - {en: "You earned {amount}", zh_cn: "你获得了{amount}", zh_tw: "你獲得了{amount}"}
+    - {en: "You received {amount} coins", zh_cn: "你收到了{amount}枚金币", zh_tw: "你收到了{amount}枚金幣"}
+    - {en: "You need {amount} more coins", zh_cn: "你还需要{amount}枚金币", zh_tw: "你還需要{amount}枚金幣"}
+    - {en: "You need {amount} coins", zh_cn: "你需要{amount}枚金币", zh_tw: "你需要{amount}枚金幣"}
+    - {en: "You have {amount} coins", zh_cn: "你有{amount}枚金币", zh_tw: "你有{amount}枚金幣"}
+    - {en: "Your balance is {amount}", zh_cn: "你的余额为{amount}", zh_tw: "你的餘額為{amount}"}
+    - {en: "Your balance is {amount} coins", zh_cn: "你的余额为{amount}枚金币", zh_tw: "你的餘額為{amount}枚金幣"}
+    # 交易与物品。3x、x3、3 × 和无乘号的数量可共用同一条；新物品也可按下例指定量词。
+    - {en: "You sold {amount} items for {price}", zh_cn: "你出售了{amount}件物品，获得{price}", zh_tw: "你出售了{amount}件物品，獲得{price}"}
+    - {en: "You sold {amount} items for {price} coins", zh_cn: "你出售了{amount}件物品，获得{price}枚金币", zh_tw: "你出售了{amount}件物品，獲得{price}枚金幣"}
+    - {en: "You sold {amount} blocks for {price}", zh_cn: "你出售了{amount}个方块，获得{price}", zh_tw: "你出售了{amount}個方塊，獲得{price}"}
+    - {en: "You sold {amount} blocks for {price} coins", zh_cn: "你出售了{amount}个方块，获得{price}枚金币", zh_tw: "你出售了{amount}個方塊，獲得{price}枚金幣"}
+    - {en: "You bought {amount} items for {price}", zh_cn: "你购买了{amount}件物品，花费{price}", zh_tw: "你購買了{amount}件物品，花費{price}"}
+    - {en: "You bought {amount} items for {price} coins", zh_cn: "你购买了{amount}件物品，花费{price}枚金币", zh_tw: "你購買了{amount}件物品，花費{price}枚金幣"}
+    - {en: "You received {amount} items", zh_cn: "你收到了{amount}件物品", zh_tw: "你收到了{amount}件物品"}
+    - {en: "You received {amount}x Diamond Pickaxe", zh_cn: "你收到了{amount}把钻石镐", zh_tw: "你收到了{amount}把鑽石鎬"}
+    - {en: "You received {amount}x Diamond Sword", zh_cn: "你收到了{amount}把钻石剑", zh_tw: "你收到了{amount}把鑽石劍"}
+    - {en: "You received {amount}x Golden Apple", zh_cn: "你收到了{amount}个金苹果", zh_tw: "你收到了{amount}個金蘋果"}
+    - {en: "You received {amount}x Diamonds", zh_cn: "你收到了{amount}颗钻石", zh_tw: "你收到了{amount}顆鑽石"}
+    # 等级与转生。玩家名由输入保护提取，不按物品或术语翻译。
+    - {en: "You reached level {level}", zh_cn: "你已升至{level}级", zh_tw: "你已升至{level}級"}
+    - {en: "You reached Prestige {level}", zh_cn: "你已达到转生{level}级", zh_tw: "你已達到轉生{level}級"}
+    - {en: "{player} has reached level {level}", zh_cn: "{player}已升至{level}级", zh_tw: "{player}已升至{level}級"}
+    - {en: "{player} has reached Prestige {level}", zh_cn: "{player}已达到转生{level}级", zh_tw: "{player}已達到轉生{level}級"}
+    # 时间与排队。英文句尾的 {time} 还可匹配秒、分钟、小时、天及常用缩写。
+    - {en: "Game starts in {seconds} seconds", zh_cn: "游戏将在{seconds}秒后开始", zh_tw: "遊戲將在{seconds}秒後開始"}
+    - {en: "Game starts in {minutes} minutes", zh_cn: "游戏将在{minutes}分钟后开始", zh_tw: "遊戲將在{minutes}分鐘後開始"}
+    - {en: "Game starts in {minutes} minutes {seconds} seconds", zh_cn: "游戏将在{minutes}分{seconds}秒后开始", zh_tw: "遊戲將在{minutes}分{seconds}秒後開始"}
+    - {en: "Game starts in {time}", zh_cn: "游戏将在{time}后开始", zh_tw: "遊戲將在{time}後開始"}
+    - {en: "Game ends in {seconds} seconds", zh_cn: "游戏将在{seconds}秒后结束", zh_tw: "遊戲將在{seconds}秒後結束"}
+    - {en: "Mine resets in {seconds} seconds", zh_cn: "矿区将在{seconds}秒后重置", zh_tw: "礦區將在{seconds}秒後重置"}
+    - {en: "Mine resets in {minutes} minutes", zh_cn: "矿区将在{minutes}分钟后重置", zh_tw: "礦區將在{minutes}分鐘後重置"}
+    - {en: "Mine resets in {hours} hours", zh_cn: "矿区将在{hours}小时后重置", zh_tw: "礦區將在{hours}小時後重置"}
+    - {en: "Mine resets in {time}", zh_cn: "矿区将在{time}后重置", zh_tw: "礦區將在{time}後重置"}
+    - {en: "Your mine will reset in {time}", zh_cn: "你的矿区将在{time}后重置", zh_tw: "你的礦區將在{time}後重置"}
+    - {en: "Private mine resets in {time}", zh_cn: "私人矿区将在{time}后重置", zh_tw: "私人礦區將在{time}後重置"}
+    - {en: "Your private mine will reset in {time}", zh_cn: "你的私人矿区将在{time}后重置", zh_tw: "你的私人礦區將在{time}後重置"}
+    - {en: "{mine} resets in {time}", zh_cn: "{mine}将在{time}后重置", zh_tw: "{mine}將在{time}後重置"}
+    - {en: "Your {mine} will reset in {time}", zh_cn: "你的{mine}将在{time}后重置", zh_tw: "你的{mine}將在{time}後重置"}
+    - {en: "Time left: {seconds} seconds", zh_cn: "剩余时间：{seconds}秒", zh_tw: "剩餘時間：{seconds}秒"}
+    - {en: "Time left: {minutes} minutes", zh_cn: "剩余时间：{minutes}分钟", zh_tw: "剩餘時間：{minutes}分鐘"}
+    - {en: "Time left: {time}", zh_cn: "剩余时间：{time}", zh_tw: "剩餘時間：{time}"}
+    - {en: "Position in queue: {position}", zh_cn: "排队位置：{position}", zh_tw: "排隊位置：{position}"}
+    - {en: "{player} joined the game", zh_cn: "{player}加入了游戏", zh_tw: "{player}加入了遊戲"}
+    - {en: "{player} left the game", zh_cn: "{player}离开了游戏", zh_tw: "{player}離開了遊戲"}
+    # 下列形式用于已经被术语表保护的物品、货币或等级名，不会匹配任意单词。
+    - {en: "You do not have enough money to {action}", zh_cn: "你的余额不足，无法{action}", zh_tw: "你的餘額不足，無法{action}"}
+    - {en: "You do not have enough {currency} to rank up", zh_cn: "你的{currency}不足，无法晋级", zh_tw: "你的{currency}不足，無法晉級"}
+    - {en: "You do not have enough {currency} to {action}", zh_cn: "你的{currency}不足，无法{action}", zh_tw: "你的{currency}不足，無法{action}"}
+    - {en: "Click here to claim your {reward}", zh_cn: "点击这里领取{reward}", zh_tw: "點擊這裡領取{reward}"}
+    - {en: "Click here to claim your daily {reward}", zh_cn: "点击这里领取每日{reward}", zh_tw: "點擊這裡領取每日{reward}"}
+    - {en: "You need {amount} more {currency}", zh_cn: "你还需要{amount}{currency}", zh_tw: "你還需要{amount}{currency}"}
+    - {en: "You earned {amount} {currency}", zh_cn: "你获得了{amount}{currency}", zh_tw: "你獲得了{amount}{currency}"}
+    - {en: "You mined {amount} {block}", zh_cn: "你挖掘了{amount}个{block}", zh_tw: "你挖掘了{amount}個{block}"}
+    - {en: "You received {amount}x {item}", zh_cn: "你收到了{amount}×{item}", zh_tw: "你收到了{amount}×{item}"}
+    - {en: "You received {amount}x {material} Pickaxe", zh_cn: "你收到了{amount}把{material}镐", zh_tw: "你收到了{amount}把{material}鎬"}
+    - {en: "You sold {amount}x {item} for {price}", zh_cn: "你出售了{amount}×{item}，获得{price}", zh_tw: "你出售了{amount}×{item}，獲得{price}"}
+    - {en: "You bought {amount}x {item} for {price}", zh_cn: "你购买了{amount}×{item}，花费{price}", zh_tw: "你購買了{amount}×{item}，花費{price}"}
+    - {en: "You reached {rank} {level}", zh_cn: "你已达到{rank}{level}级", zh_tw: "你已達到{rank}{level}級"}
+    - {en: "{player} has reached {rank} {level}", zh_cn: "{player}已达到{rank}{level}级", zh_tw: "{player}已達到{rank}{level}級"}
+    # 矿区倒计时、传送与重置。矿区名和晋级目标也支持单字母 A–Z。
+    - {en: "Mine {mine} will reset in {time}", zh_cn: "矿区{mine}将在{time}后重置", zh_tw: "礦區{mine}將在{time}後重置"}
+    - {en: "Mine {mine} has been reset", zh_cn: "矿区{mine}已重置", zh_tw: "礦區{mine}已重置"}
+    - {en: "The mine has been reset", zh_cn: "矿区已重置", zh_tw: "礦區已重置"}
+    - {en: "Your mine has been reset", zh_cn: "你的矿区已重置", zh_tw: "你的礦區已重置"}
+    - {en: "Your private mine has been reset", zh_cn: "你的私人矿区已重置", zh_tw: "你的私人礦區已重置"}
+    - {en: "Your {mine} has been reset", zh_cn: "你的{mine}已重置", zh_tw: "你的{mine}已重置"}
+    - {en: "{mine} has been reset", zh_cn: "{mine}已重置", zh_tw: "{mine}已重置"}
+    - {en: "You have unlocked mine {mine}", zh_cn: "你已解锁矿区{mine}", zh_tw: "你已解鎖礦區{mine}"}
+    - {en: "You have been teleported to mine {mine}", zh_cn: "你已传送到矿区{mine}", zh_tw: "你已傳送到礦區{mine}"}
+    - {en: "You have been teleported to {destination}", zh_cn: "你已传送到{destination}", zh_tw: "你已傳送到{destination}"}
+    - {en: "You cannot mine here", zh_cn: "你不能在这里挖矿", zh_tw: "你不能在這裡挖礦"}
+    - {en: "You must be in a mine to do this", zh_cn: "你必须在矿区内才能这样做", zh_tw: "你必須在礦區內才能這樣做"}
+    - {en: "Blocks mined: {amount}", zh_cn: "已挖掘方块数：{amount}", zh_tw: "已挖掘方塊數：{amount}"}
+    - {en: "Blocks remaining: {amount}", zh_cn: "剩余方块数：{amount}", zh_tw: "剩餘方塊數：{amount}"}
+    - {en: "{player} has mined {amount} blocks", zh_cn: "{player}挖掘了{amount}个方块", zh_tw: "{player}挖掘了{amount}個方塊"}
+    # 晋级、转生及差额提示
+    - {en: "You ranked up to {rank}", zh_cn: "你已晋级至{rank}", zh_tw: "你已晉級至{rank}"}
+    - {en: "You ranked up from {old} to {rank}", zh_cn: "你已从{old}晋级至{rank}", zh_tw: "你已從{old}晉級至{rank}"}
+    - {en: "{player} ranked up to {rank}", zh_cn: "{player}已晋级至{rank}", zh_tw: "{player}已晉級至{rank}"}
+    - {en: "You ranked up to rank {rank}", zh_cn: "你已晋级至等级{rank}", zh_tw: "你已晉級至等級{rank}"}
+    - {en: "You ranked up to {title} {rank}", zh_cn: "你已晋级至{title}{rank}", zh_tw: "你已晉級至{title}{rank}"}
+    - {en: "You reached rank {rank}", zh_cn: "你已达到等级{rank}", zh_tw: "你已達到等級{rank}"}
+    - {en: "You are now rank {rank}", zh_cn: "你现在的等级是{rank}", zh_tw: "你現在的等級是{rank}"}
+    - {en: "You are now {title} {rank}", zh_cn: "你现在的{title}是{rank}", zh_tw: "你現在的{title}是{rank}"}
+    - {en: "You are already at the highest rank", zh_cn: "你已达到最高等级", zh_tw: "你已達到最高等級"}
+    - {en: "You are already at the highest {rank}", zh_cn: "你已达到最高{rank}", zh_tw: "你已達到最高{rank}"}
+    - {en: "You do not have enough money to prestige", zh_cn: "你的余额不足，无法转生", zh_tw: "你的餘額不足，無法轉生"}
+    - {en: "You need {price} to rank up", zh_cn: "你需要{price}才能晋级", zh_tw: "你需要{price}才能晉級"}
+    - {en: "You need {price} more to rank up", zh_cn: "你还差{price}才能晋级", zh_tw: "你還差{price}才能晉級"}
+    - {en: "You need {price} more to prestige", zh_cn: "你还差{price}才能转生", zh_tw: "你還差{price}才能轉生"}
+    - {en: "You need {price} to {action}", zh_cn: "你需要{price}才能{action}", zh_tw: "你需要{price}才能{action}"}
+    - {en: "You need {price} more to {action}", zh_cn: "你还差{price}才能{action}", zh_tw: "你還差{price}才能{action}"}
+    - {en: "You need {amount} more coins to rank up", zh_cn: "你还差{amount}枚金币才能晋级", zh_tw: "你還差{amount}枚金幣才能晉級"}
+    - {en: "You need {amount} more coins to {action}", zh_cn: "你还差{amount}枚金币才能{action}", zh_tw: "你還差{amount}枚金幣才能{action}"}
+    - {en: "You have successfully prestiged", zh_cn: "你已成功转生", zh_tw: "你已成功轉生"}
+    - {en: "You have successfully ranked up", zh_cn: "你已成功晋级", zh_tw: "你已成功晉級"}
+    # 挖掘掉落、代币、宝箱与多项收益
+    - {en: "You earned {amount} gems", zh_cn: "你获得了{amount}颗宝石", zh_tw: "你獲得了{amount}顆寶石"}
+    - {en: "You received {amount} tokens", zh_cn: "你收到了{amount}枚代币", zh_tw: "你收到了{amount}枚代幣"}
+    - {en: "You received {amount} gems", zh_cn: "你收到了{amount}颗宝石", zh_tw: "你收到了{amount}顆寶石"}
+    - {en: "You received {amount}x Vote Keys", zh_cn: "你收到了{amount}把投票钥匙", zh_tw: "你收到了{amount}把投票鑰匙"}
+    - {en: "You received {amount}x Crate Keys", zh_cn: "你收到了{amount}把宝箱钥匙", zh_tw: "你收到了{amount}把寶箱鑰匙"}
+    - {en: "You have {amount} tokens", zh_cn: "你有{amount}枚代币", zh_tw: "你有{amount}枚代幣"}
+    - {en: "You have {amount} {currency}", zh_cn: "你有{amount}{currency}", zh_tw: "你有{amount}{currency}"}
+    - {en: "You need {amount} more tokens", zh_cn: "你还需要{amount}枚代币", zh_tw: "你還需要{amount}枚代幣"}
+    - {en: "You found {amount} tokens", zh_cn: "你找到了{amount}枚代币", zh_tw: "你找到了{amount}枚代幣"}
+    - {en: "You found {amount} gems", zh_cn: "你找到了{amount}颗宝石", zh_tw: "你找到了{amount}顆寶石"}
+    - {en: "You found {amount} {item}", zh_cn: "你找到了{amount}{item}", zh_tw: "你找到了{amount}{item}"}
+    - {en: "You found {amount} tokens while mining", zh_cn: "你在挖矿时找到了{amount}枚代币", zh_tw: "你在挖礦時找到了{amount}枚代幣"}
+    - {en: "You found {amount} {item} while mining", zh_cn: "你在挖矿时找到了{amount}{item}", zh_tw: "你在挖礦時找到了{amount}{item}"}
+    - {en: "You received {amount} tokens for mining {blocks} blocks", zh_cn: "你挖掘了{blocks}个方块，收到了{amount}枚代币", zh_tw: "你挖掘了{blocks}個方塊，收到了{amount}枚代幣"}
+    - {en: "You received {amount} {currency} for mining {blocks} blocks", zh_cn: "你挖掘了{blocks}个方块，收到了{amount}{currency}", zh_tw: "你挖掘了{blocks}個方塊，收到了{amount}{currency}"}
+    - {en: "You mined {amount} blocks and earned {money} and {tokens} tokens", zh_cn: "你挖掘了{amount}个方块，获得{money}和{tokens}枚代币", zh_tw: "你挖掘了{amount}個方塊，獲得{money}和{tokens}枚代幣"}
+    - {en: "You mined {amount} blocks and earned {money} and {tokens} {currency}", zh_cn: "你挖掘了{amount}个方块，获得{money}和{tokens}{currency}", zh_tw: "你挖掘了{amount}個方塊，獲得{money}和{tokens}{currency}"}
+    # 背包与自动出售
+    - {en: "Your inventory is full", zh_cn: "你的背包已满", zh_tw: "你的背包已滿"}
+    - {en: "Your backpack is full", zh_cn: "你的矿物背包已满", zh_tw: "你的礦物背包已滿"}
+    - {en: "Your {notice}", zh_cn: "你的{notice}", zh_tw: "你的{notice}"}
+    - {en: "You have nothing to sell", zh_cn: "你没有可出售的物品", zh_tw: "你沒有可出售的物品"}
+    - {en: "You do not have any items to sell", zh_cn: "你没有物品可出售", zh_tw: "你沒有物品可出售"}
+    - {en: "You sold all items for {price}", zh_cn: "你出售了全部物品，获得{price}", zh_tw: "你出售了全部物品，獲得{price}"}
+    - {en: "You sold all your items for {price}", zh_cn: "你出售了所有物品，获得{price}", zh_tw: "你出售了所有物品，獲得{price}"}
+    - {en: "You sold your inventory for {price}", zh_cn: "你出售了背包内的物品，获得{price}", zh_tw: "你出售了背包內的物品，獲得{price}"}
+    - {en: "You sold your backpack for {price}", zh_cn: "你出售了矿物背包内的物品，获得{price}", zh_tw: "你出售了礦物背包內的物品，獲得{price}"}
+    - {en: "You sold your {storage} for {price}", zh_cn: "你出售了{storage}内的物品，获得{price}", zh_tw: "你出售了{storage}內的物品，獲得{price}"}
+    - {en: "Your inventory has been sold for {price}", zh_cn: "你的背包物品已售出，获得{price}", zh_tw: "你的背包物品已售出，獲得{price}"}
+    - {en: "You sold {amount} blocks for {price} and {tokens} tokens", zh_cn: "你出售了{amount}个方块，获得{price}和{tokens}枚代币", zh_tw: "你出售了{amount}個方塊，獲得{price}和{tokens}枚代幣"}
+    - {en: "You sold {amount} blocks for {price} and {tokens} {currency}", zh_cn: "你出售了{amount}个方块，获得{price}和{tokens}{currency}", zh_tw: "你出售了{amount}個方塊，獲得{price}和{tokens}{currency}"}
+    - {en: "AutoSell is now enabled", zh_cn: "自动出售现已开启", zh_tw: "自動出售現已開啟"}
+    - {en: "AutoSell is now disabled", zh_cn: "自动出售现已关闭", zh_tw: "自動出售現已關閉"}
+    - {en: "{feature} is now enabled", zh_cn: "{feature}现已开启", zh_tw: "{feature}現已開啟"}
+    - {en: "{feature} is now disabled", zh_cn: "{feature}现已关闭", zh_tw: "{feature}現已關閉"}
+    # 镐子、附魔和背包升级
+    - {en: "Your pickaxe has leveled up to level {level}", zh_cn: "你的镐子已升至{level}级", zh_tw: "你的鎬子已升至{level}級"}
+    - {en: "Your backpack has been upgraded to level {level}", zh_cn: "你的矿物背包已升至{level}级", zh_tw: "你的礦物背包已升至{level}級"}
+    - {en: "Your {item} has been upgraded to level {level}", zh_cn: "你的{item}已升至{level}级", zh_tw: "你的{item}已升至{level}級"}
+    - {en: "You upgraded your pickaxe to level {level}", zh_cn: "你将镐子升到了{level}级", zh_tw: "你將鎬子升到了{level}級"}
+    - {en: "You upgraded your backpack to level {level}", zh_cn: "你将矿物背包升到了{level}级", zh_tw: "你將礦物背包升到了{level}級"}
+    - {en: "You upgraded your {item} to level {level}", zh_cn: "你将{item}升到了{level}级", zh_tw: "你將{item}升到了{level}級"}
+    - {en: "You upgraded {enchant} to level {level}", zh_cn: "你已将{enchant}升级至{level}级", zh_tw: "你已將{enchant}升級至{level}級"}
+    - {en: "You upgraded {enchant} to level {level} for {amount} tokens", zh_cn: "你花费{amount}枚代币将{enchant}升至{level}级", zh_tw: "你花費{amount}枚代幣將{enchant}升至{level}級"}
+    - {en: "You upgraded {enchant} to level {level} for {amount} {currency}", zh_cn: "你花费{amount}{currency}将{enchant}升至{level}级", zh_tw: "你花費{amount}{currency}將{enchant}升至{level}級"}
+    - {en: "You need {amount} more tokens to upgrade your pickaxe", zh_cn: "你还差{amount}枚代币才能升级镐子", zh_tw: "你還差{amount}枚代幣才能升級鎬子"}
+    - {en: "You need {amount} more {currency} to upgrade your pickaxe", zh_cn: "你还差{amount}{currency}才能升级镐子", zh_tw: "你還差{amount}{currency}才能升級鎬子"}
+    - {en: "You do not have enough tokens", zh_cn: "你的代币不足", zh_tw: "你的代幣不足"}
+    - {en: "You do not have enough {currency}", zh_cn: "你的{currency}不足", zh_tw: "你的{currency}不足"}
+    - {en: "Click to upgrade", zh_cn: "点击升级", zh_tw: "點擊升級"}
+    - {en: "Shift-Click to buy max", zh_cn: "按住 Shift 点击购买最大数量", zh_tw: "按住 Shift 點擊購買最大數量"}
+    - {en: "You have reached the maximum level", zh_cn: "你已达到等级上限", zh_tw: "你已達到等級上限"}
+    - {en: "You have reached the {limit}", zh_cn: "你已达到{limit}", zh_tw: "你已達到{limit}"}
+    - {en: "Your {booster} expires in {time}", zh_cn: "你的{booster}将在{time}后失效", zh_tw: "你的{booster}將在{time}後失效"}
+    # 对局、重生、空岛补给与生存服传送
+    - {en: "{player} joined the game ({count})", zh_cn: "{player}加入了游戏（{count}）", zh_tw: "{player}加入了遊戲（{count}）"}
+    - {en: "You killed {player}", zh_cn: "你击杀了 {player}", zh_tw: "你擊殺了 {player}"}
+    - {en: "{player} was killed by {killer}", zh_cn: "{player} 阵亡，击杀者： {killer}", zh_tw: "{player} 陣亡，擊殺者： {killer}"}
+    - {en: "There are {amount} players remaining", zh_cn: "还剩{amount}名玩家", zh_tw: "還剩{amount}名玩家"}
+    - {en: "You will respawn in {time}", zh_cn: "你将在{time}后重生", zh_tw: "你將在{time}後重生"}
+    - {en: "Respawning in {time}", zh_cn: "还有{time}重生", zh_tw: "還有{time}重生"}
+    - {en: "Your bed has been destroyed", zh_cn: "你的床已被摧毁", zh_tw: "你的床已被摧毀"}
+    - {en: "You can no longer respawn", zh_cn: "你无法再重生", zh_tw: "你無法再重生"}
+    - {en: "Chests will refill in {time}", zh_cn: "宝箱将在{time}后补给", zh_tw: "寶箱將在{time}後補給"}
+    - {en: "Round starts in {time}", zh_cn: "本回合将在{time}后开始", zh_tw: "本回合將在{time}後開始"}
+    - {en: "Game ends in {time}", zh_cn: "游戏将在{time}后结束", zh_tw: "遊戲將在{time}後結束"}
+    - {en: "Server restarts in {time}", zh_cn: "服务器将在{time}后重启", zh_tw: "伺服器將在{time}後重新啟動"}
+    - {en: "Teleporting in {time}", zh_cn: "将在{time}后传送", zh_tw: "將在{time}後傳送"}
+    - {en: "Please wait {time} before using this command again", zh_cn: "请等待{time}后再使用此命令", zh_tw: "請等待{time}後再使用此指令"}
+    # 模块或自定义术语已翻译整段倒计时前缀时，仅补齐相应单位。
+    - {en: "{label} {seconds} seconds", zh_cn: "{label}{seconds}秒", zh_tw: "{label}{seconds}秒"}
+    - {en: "{label} {minutes} minutes", zh_cn: "{label}{minutes}分钟", zh_tw: "{label}{minutes}分鐘"}
+    - {en: "{label} {hours} hours", zh_cn: "{label}{hours}小时", zh_tw: "{label}{hours}小時"}
+    - {en: "{label} {days} days", zh_cn: "{label}{days}天", zh_tw: "{label}{days}天"}
+    - {en: "{label} {minutes} minutes {seconds} seconds", zh_cn: "{label}{minutes}分{seconds}秒", zh_tw: "{label}{minutes}分{seconds}秒"}
+  dictionary:
+    # 可选场景词库，按顺序加载；监狱服可用 [prison, economy, enchantments]。
+    # 可选：prison、bedwars、skywars、economy、pvp、enchantments。个人术语优先。
+    modules: []
+    # 词典文件，位于 plugins/cpi18n/ 下
+    # 首次启动会自动释放内置词典。terms add 写入同目录的增量词典并立即应用，手改文件后再执行 /cpi18n reload
+    file: dictionary/terms.yml
+    # 简体 -> 繁体转换表（词条 + 单字）
+    zh-tw-map: dictionary/zh_tw.yml
+  # 文本已经是简体中文时跳过翻译（繁体仍会做简繁转换）
+  skip-if-target-script: true
+  # 在线和最近离线的玩家名、带数字或下划线的 ID、UUID 等会在查词典和请求远程翻译之前保护。
+  # 额外保护的专有名词或模式名（不区分大小写），英文单词在句内也受保护。
+  # 例如计分板标题、GUI 模式名里的 Nodebuff、Classic 不会被翻译
+  protected-words:
+    - YanYuTing
+    - NoDeBuff
+    - Classic
+    - BuildUHC
+  # 自定义聊天频道/私聊前缀。按整条可见消息开头匹配（忽略颜色和大小写），不外发、不翻译。
+  # 例如 ["[帮派聊天]", "[私聊频道]"]。不要填过短的普通单词。
+  protected-chat-prefixes: []
+  # 场景词条在自定义词典之前匹配。inventory 可供 window / item-name / item-lore 继承。
+  # context-terms:
+  #   scoreboard:
+  #     zh_cn:
+  #       Rank: {text: "矿区等级", match: phrase, priority: 10}
+  #   item-lore:
+  #     zh_cn:
+  #       Rank: "所需等级"
+  #   chat:
+  #     zh_cn:
+  #       The Pit: {translate: false}
+  context-terms: {}
+  # 可选的本地缺译收集和高频预热共用 untranslated.yml。只允许经筛选的脱敏界面短句，不收集聊天。
+  missing:
+    enabled: false
+    max-entries: 500
+    retention-days: 14
+  auto-prewarm:
+    enabled: false
+    min-occurrences: 5
+    max-entries: 100
+  # 译文到达太迟时仅留缓存，不再覆盖旧提示。0 禁止补发，最大 10000 毫秒。
+  overlay-expiration:
+    title-ms: 2000
+    subtitle-ms: 2000
+    actionbar-ms: 1200
+  # 后台预热线程数：物品/GUI/实体名等高频包先用词典立即返回，
+  # 词典译不出的文本交给这些线程异步请求远程翻译并写入缓存，
+  # 后续同类文本直接命中缓存，不会卡住主线程。
+  prefetch-threads: 2
+  # 远程翻译：bilibili Index-Translate 公共 API（OpenAI 兼容 /chat/completions）
+  # 仅在 provider=hybrid 时生效；命中词典的文本不会发请求
+  remote:
+    enabled: true
+    # API 根地址，插件会自动补上 /chat/completions
+    api-base: "https://index-translate.bilibili.com/v1"
+    # 模型：Index-Translate-2B / 9B / 35B-A3B
+    model: "Index-Translate-2B"
+    # 需要鉴权时填写 Bearer Token，留空表示不发送
+    api-key: ""
+    # immediate：直接显示词典或原文，未命中时后台预热，不排队等待网络。
+    # ordered：按顺序等待，最多等待下方指定的毫秒数（0–2000，按服务器 tick 检查）。
+    chat-delivery: immediate
+    # 全服每分钟远程翻译任务上限（1–3000），超出时仍即时显示本地结果。
+    max-requests-per-minute: 120
+    # 入队后超过时限仍未开始的任务直接丢弃，不占远程额度。范围 100–60000 毫秒。
+    max-queue-ms: 5000
+    # 启动和重载后预热指定的固定界面短句；最多处理 64 个语言与短句组合。不重发历史聊天。
+    prewarm: []
+    # 0 表示立即显示词典结果或原文。超时后不重复补发，稍后返回的翻译仍可供同类消息使用。
+    chat-wait-ms: 250
+    # 后台单次请求超时（毫秒），独立于上述聊天等待预算。
+    timeout-ms: 8000
+    # 单次最多生成的 token 数（64–512）；界面文本都很短，设得过大容易被服务端判为非法参数（HTTP 400）
+    max-tokens: 512
+    # 远程翻译作用的发包类型。计分板默认只用离线词典；空列表表示不预热任何类型。
+    #   chat         系统聊天 / actionbar
+    #   title        标题、副标题
+    #   window       GUI 标题
+    #   items        物品名称与 lore
+    #   entity-name  实体名称、名牌、全息文字
+    #   tab          TAB 页眉与页脚（需显式添加）
+    #   bossbar      原生 BossBar 标题（需显式添加）
+    #   scoreboard   计分板（仅显式添加时启用后台翻译）
+    apply-to:
+      - chat
+      - title
+      - window
+      - items
+
+# 依赖由服主手动安装；cpi18n 不会下载、安装或替换任何插件 jar。
+# 无可用 PacketEvents 时保留语言选择、命令和独立的 PAPI 集成。
+# 各类发包翻译开关
+packets:
+  # 总开关：设为 false 后完全不改写任何数据包（聊天/标题/GUI/物品/计分板/名牌都不翻译），
+  # 只保留语言选择功能。用于排查“客户端连接已丢失 / 解压失败”这类问题是不是本插件改包引起的。
+  enabled: true
+  chat:
+    enabled: true
+    # 说明：玩家自己发送的聊天内容与指令始终不翻译，此开关只控制系统消息
+    # 是否翻译 actionbar 消息
+    actionbar: true
+  title: true
+  subtitle: true
+  open-window: true
+  # 翻译 TAB 页眉/页脚、原生 BossBar 标题和实体自定义名称（含常见全息文字），不改 TAB 玩家条目。
+  tab: true
+  bossbar: true
+  entity-name: true
+  items:
+    # 背包/容器内的物品（窗口内容）
+    window: true
+    # 容器仍打开、窗口 ID 可确认且光标未拿取物品时，合并刷新刚获得远程译文的物品。
+    # 使用纯发包的虚拟菜单或特殊容器时可关闭。不会重发旧物品快照。
+    refresh-after-translation: true
+    # 连续、同样式的叙述型 Lore 按整句翻译并重新换行。0 按原行宽度估算，1–160 指定近似英文字符列数。
+    multiline-lore: true
+    lore-width: 0
+    # 单个槽位更新（拾取、拖动等）
+    set-slot: true
+    # 实体装备（手持/盔甲）
+    equipment: true
+    # 说明：没有自定义名称与 lore 的物品会被直接跳过，不进入翻译流程
+  scoreboard:
+    # balanced 先尝试完整布局与借位，再尝试短译；full 不自动缩短；compact 偏好短译；original 字段超长直接保留原文。
+    layout: balanced
+    # 关闭后禁用自动短译（包括 compact），手写 short-terms 仍优先。
+    auto-short: true
+    # 计分板标题
+    objective: true
+    # 计分板行标识（update_score 的条目名）。
+    # 仅翻译可安全改写的显示行。玩家账号、UUID 以及队伍使用的行标识保持不变。
+    # 旧版行标识上限 40 字符，超长保留原文；只剩颜色代码/空白的译文会回退原文，不会产生空行。
+    # 如果你的计分板插件不支持行标识改名（出现重复行/空行），把它设为 false，
+    # 此时只翻译标题和队伍前缀/后缀。
+    score: true
+    # 队伍显示名与前缀/后缀（行内容大多来自这里）。
+    # 只有翻译真的改动了文本才写回，未翻译的前缀/后缀原样保留。
+    team: true
+    # 仅旧协议使用，上限 16（含颜色代码）。1.13+ 组件不再按旧长度截断。
+    # 纯隐藏行标识允许前后缀相互借用空间；仍放不下时保留完整原文，不加省略号。
+    team-field-limit: 16
+    # 仅计分板使用的短译，按整行或冒号前的标签匹配。保留颜色、冒号及其后的动态数值。
+    # short-terms:
+    #   zh_cn:
+    #     "Blocks Mined": "挖掘"
+    #     "Your Balance": "余额"
+    short-terms: {}
+
+# 兼容性修复
+compat:
+  # 拦截客户端发来的越界槽位点击（slot 超出当前容器实际槽位数）。
+  # 这类包会让服务端 Container.getSlot 抛 IndexOutOfBoundsException：
+  #   FATAL: Error executing task ... Index 49 out of bounds for length 45
+  # 正常客户端不会发送越界槽位，多来自作弊/模组客户端或窗口不同步，
+  # 拦截后只是丢弃这一次无效点击。默认开启。
+  validate-window-click: true
+  # 部分 1.8 分支核心（如 CreeperStarSpigot）在客户端发送自定义通道消息
+  # （书本编辑 MC|BEdit / MC|BSign、客户端模组通道等）时，会在主线程读取之前
+  # 就释放 Netty 缓冲区，日志出现 IllegalReferenceCountException: refCnt: 0
+  # 并踢出玩家。开启后插件会在入站自定义通道消息上额外 retain 一次，稍后再释放。
+  #
+  # 注意：这是手动操作 Netty 引用计数的兜底方案，只有在确认出现上面那条
+  # refCnt: 0 报错时才开启；如果客户端出现 “连接已丢失 /
+  # DataFormatException: incorrect header check” 这类压缩流损坏的报错，请先关掉本项。
+  retain-custom-payload: false
+
+# 调试模式：输出翻译失败等详细信息
+debug: false

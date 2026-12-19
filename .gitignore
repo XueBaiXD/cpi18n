@@ -1,0 +1,27 @@
+# Local tooling and generated files
+/.idea/
+/.screenshots/
+/.vscode/
+*.iml
+/target/
+/out/
+/libs/
+*.jar
+*.class
+*.log
+*.tmp
+*.bak
+*.zip
+*.7z
+*.orig
+*.local
+.env*
+*.pem
+*.key
+/build-tools/edit-*.ps1
+# Local server data and historical working notes are not source
+/plugins/
+/temp.yml
+/untranslated.yml
+/spec.md
+/tasks.md

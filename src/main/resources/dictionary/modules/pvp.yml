@@ -1,0 +1,60 @@
+# 玩家对战 · 战斗状态与保护
+"pvp": {en: "PvP", zh_cn: "玩家对战", zh_tw: "玩家對戰"}
+"pvp enabled": {en: "PvP Enabled", zh_cn: "玩家对战已开启", zh_tw: "玩家對戰已開啟"}
+"pvp disabled": {en: "PvP Disabled", zh_cn: "玩家对战已关闭", zh_tw: "玩家對戰已關閉"}
+"pvp arena": {en: "PvP Arena", zh_cn: "对战竞技场", zh_tw: "對戰競技場"}
+"pvp zone": {en: "PvP Zone", zh_cn: "对战区域", zh_tw: "對戰區域"}
+"safe zone": {en: "Safe Zone", zh_cn: "安全区", zh_tw: "安全區"}
+"spawn protection": {en: "Spawn Protection", zh_cn: "出生点保护", zh_tw: "出生點保護"}
+"combat tag": {en: "Combat Tag", zh_cn: "战斗标记", zh_tw: "戰鬥標記"}
+"combat timer": {en: "Combat Timer", zh_cn: "战斗倒计时", zh_tw: "戰鬥倒數"}
+"combat log": {en: "Combat Log", zh_cn: "战斗记录", zh_tw: "戰鬥紀錄"}
+"combat logging": {en: "Combat Logging", zh_cn: "战斗中下线", zh_tw: "戰鬥中離線"}
+"in combat": {en: "In Combat", zh_cn: "战斗中", zh_tw: "戰鬥中"}
+"you are now in combat": {en: "You are now in combat", zh_cn: "你已进入战斗状态", zh_tw: "你已進入戰鬥狀態"}
+"you are no longer in combat": {en: "You are no longer in combat", zh_cn: "你已脱离战斗", zh_tw: "你已脫離戰鬥"}
+"do not log out": {en: "Do not log out", zh_cn: "请勿下线", zh_tw: "請勿離線"}
+"friendly fire": {en: "Friendly Fire", zh_cn: "友军伤害", zh_tw: "友軍傷害"}
+"fall damage": {en: "Fall Damage", zh_cn: "摔落伤害", zh_tw: "摔落傷害"}
+"true damage": {en: "True Damage", zh_cn: "真实伤害", zh_tw: "真實傷害"}
+"critical hit": {en: "Critical Hit", zh_cn: "暴击", zh_tw: "暴擊"}
+"critical hits": {en: "Critical Hits", zh_cn: "暴击次数", zh_tw: "暴擊次數"}
+"combo": {en: "Combo", zh_cn: "连击", zh_tw: "連擊"}
+"longest combo": {en: "Longest Combo", zh_cn: "最高连击数", zh_tw: "最高連擊數"}
+"first blood": {en: "First Blood", zh_cn: "首杀", zh_tw: "首殺"}
+"double kill": {en: "Double Kill", zh_cn: "双杀", zh_tw: "雙殺"}
+"triple kill": {en: "Triple Kill", zh_cn: "三杀", zh_tw: "三殺"}
+"kill streak": {en: "Kill Streak", zh_cn: "连杀数", zh_tw: "連殺數"}
+"killstreak": {en: "Kill Streak", zh_cn: "连杀数", zh_tw: "連殺數"}
+"best kill streak": {en: "Best Kill Streak", zh_cn: "最高连杀数", zh_tw: "最高連殺數"}
+"win streak": {en: "Win Streak", zh_cn: "连胜场次", zh_tw: "連勝場次"}
+"best win streak": {en: "Best Win Streak", zh_cn: "最高连胜场次", zh_tw: "最高連勝場次"}
+
+# 决斗、队列与赛后统计
+"duels": {en: "Duels", zh_cn: "决斗模式", zh_tw: "決鬥模式"}
+"duel request": {en: "Duel Request", zh_cn: "决斗邀请", zh_tw: "決鬥邀請"}
+"duel accepted": {en: "Duel Accepted", zh_cn: "已接受决斗", zh_tw: "已接受決鬥"}
+"duel declined": {en: "Duel Declined", zh_cn: "已拒绝决斗", zh_tw: "已拒絕決鬥"}
+"rematch": {en: "Rematch", zh_cn: "再战一局", zh_tw: "再戰一局"}
+"ranked match": {en: "Ranked Match", zh_cn: "排位赛", zh_tw: "積分賽"}
+"unranked match": {en: "Unranked Match", zh_cn: "非排位赛", zh_tw: "非積分賽"}
+"ranked queue": {en: "Ranked Queue", zh_cn: "排位队列", zh_tw: "積分佇列"}
+"unranked queue": {en: "Unranked Queue", zh_cn: "非排位队列", zh_tw: "非積分佇列"}
+"join queue": {en: "Join Queue", zh_cn: "加入队列", zh_tw: "加入佇列"}
+"leave queue": {en: "Leave Queue", zh_cn: "离开队列", zh_tw: "離開佇列"}
+"searching for an opponent": {en: "Searching for an opponent", zh_cn: "正在寻找对手", zh_tw: "正在尋找對手"}
+"opponent found": {en: "Opponent Found", zh_cn: "已找到对手", zh_tw: "已找到對手"}
+"round starts in": {en: "Round Starts In", zh_cn: "回合开始倒计时", zh_tw: "回合開始倒數"}
+"kit editor": {en: "Kit Editor", zh_cn: "装备编辑器", zh_tw: "裝備編輯器"}
+"match results": {en: "Match Results", zh_cn: "对局结果", zh_tw: "對局結果"}
+"match duration": {en: "Match Duration", zh_cn: "对局时长", zh_tw: "對局時長"}
+"damage dealt": {en: "Damage Dealt", zh_cn: "造成的伤害", zh_tw: "造成的傷害"}
+"damage taken": {en: "Damage Taken", zh_cn: "受到的伤害", zh_tw: "受到的傷害"}
+"hits landed": {en: "Hits Landed", zh_cn: "命中次数", zh_tw: "命中次數"}
+"arrows shot": {en: "Arrows Shot", zh_cn: "射箭次数", zh_tw: "射箭次數"}
+"arrows hit": {en: "Arrows Hit", zh_cn: "箭矢命中次数", zh_tw: "箭矢命中次數"}
+"bow accuracy": {en: "Bow Accuracy", zh_cn: "弓箭命中率", zh_tw: "弓箭命中率"}
+"remaining health": {en: "Remaining Health", zh_cn: "剩余生命值", zh_tw: "剩餘生命值"}
+"healing done": {en: "Healing Done", zh_cn: "治疗量", zh_tw: "治療量"}
+"kill death ratio": {en: "Kill Death Ratio", zh_cn: "击杀死亡比", zh_tw: "擊殺死亡比"}
+"win rate": {en: "Win Rate", zh_cn: "胜率", zh_tw: "勝率"}
