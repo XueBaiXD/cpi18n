@@ -6,7 +6,7 @@
 
 ## 元信息
 
-- 原作者：SmallGodGold；维护：XueBaiXD
+- 原作者：SmallGodGold(Xiaol789zxc)；维护：XueBaiXD
 - 版本：1.5.2
 - 字节码：Java 8；运行时 JDK 由你的服务端决定，不是所有 MC 版本都能用 Java 8 启动。
 - 可选依赖：PacketEvents（按 2.14.0 API 编译，仅发包翻译与相关保护需要）；PlaceholderAPI（按 2.11.6 API 编译，仅占位符需要）。两个插件彼此独立。
