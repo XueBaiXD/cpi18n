@@ -1,0 +1,19 @@
+cpi18n — third-party components
+
+Gson 2.8.9 (Apache License 2.0)
+https://github.com/google/gson
+Bundled with classes relocated to cn.comicalpixel.cpi18n.libs.gson.
+
+OpenCC — STCharacters (Apache License 2.0)
+https://github.com/BYVoid/OpenCC
+Selected mappings were adapted for dictionary/zh_tw.yml and combined with
+cpi18n terms. See the attribution in the dictionary header.
+
+The Apache License text for the above components accompanies this file
+in Apache-2.0.txt.
+
+MySQL Connector/J 8.0.33
+https://github.com/mysql/mysql-connector-j
+Copyright (c) 2000, 2023, Oracle and/or its affiliates.
+The driver's original LICENSE and README are retained at the root of the
+plugin JAR. They describe Connector/J, not the cpi18n project as a whole.

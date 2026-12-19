@@ -1,17 +1,17 @@
-# cpi18n 1.5.1：离线最终包验收
+# cpi18n 1.5.2：离线最终包验收
 
 以下命令默认只做交付 JAR 的静态检查（`-ArchiveOnly`）。该模式在 Java 8 和 21 上读取压缩条目、字节码和 YAML，插件 JAR 仅作为数据文件打开。按项目规则，没有额外授权时不能省略该开关。
 
-只接受**明确指定**的 `cpi18n-1.5.1.jar`，不自动挑最新文件、不调用 Maven、不读取项目的源码、映射、`target/classes` 或其他构建中间产物。`.m2` 必须事先就绪；缺少依赖直接失败，不会联网补齐。不会下载或启动服务端，不会修改传入的 jar。
+静态检查包含仓库地址、原作者、维护者与随包的第三方声明和许可文件。只接受**明确指定**的 `cpi18n-1.5.2.jar`，不自动挑最新文件、不调用 Maven、不读取项目的源码、映射、`target/classes` 或其他构建中间产物。`.m2` 必须事先就绪；缺少依赖直接失败，不会联网补齐。不会下载或启动服务端，不会修改传入的 jar。
 
 项目根目录 PowerShell 命令（换成实际成品；可在其他目录存放）：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-tools\verify-release.ps1 `
-  -ArchiveOnly -Jar '.\target\cpi18n-1.5.1.jar'
+  -ArchiveOnly -Jar '.\target\cpi18n-1.5.2.jar'
 ```
 
-`-ExecutionPolicy Bypass` 仅用于该子进程，不设置持久策略。也可传 `-Java8Home`、`-Java21Home`、`-Repository`；运行器默认使用本机 Zulu 8u492、Oracle JDK 21 和 `$HOME/.m2/repository`，并核对实际 JVM 主版本。只由 JDK 21 的 `javac --release 8` 编译**测试器**，绝不编译插件。静态检查成功时退出码为 0，最后一行是 `PASS archive only: cpi18n 1.5.1 (SHA-256)`。
+`-ExecutionPolicy Bypass` 仅用于该子进程，不设置持久策略。也可传 `-Java8Home`、`-Java21Home`、`-Repository`；运行器默认使用本机 Zulu 8u492、Oracle JDK 21 和 `$HOME/.m2/repository`，并核对实际 JVM 主版本。只由 JDK 21 的 `javac --release 8` 编译**测试器**，绝不编译插件。静态检查成功时退出码为 0，最后一行是 `PASS archive only: cpi18n 1.5.2 (SHA-256)`。
 
 静态模式只运行第一行的 `archive`。经授权执行完整检查时，每个 JDK 启动四个互不共享类加载状态的 `-Xverify:all` 进程：
 

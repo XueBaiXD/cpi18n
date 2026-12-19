@@ -1,10 +1,10 @@
 name: cpi18n
 version: '${project.version}'
 main: cn.comicalpixel.cpi18n.Cpi18n
-description: A MineCraft Plugin Named cpi18n Of Global Language Change
+description: 玩家语言选择与多语言翻译，支持离线词典、自定义术语和按场景翻译。
 author: SmallGodGold
 maintainer: XueBaiXD
-website: https://github.com/XueBaiXD
+website: https://github.com/XueBaiXD/cpi18n
 # 1.8 ignores this key; flattened servers must not remap the plugin's material lookup to legacy IDs.
 api-version: '1.13'
 softdepend: [packetevents, PlaceholderAPI]

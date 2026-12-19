@@ -81,6 +81,16 @@ public final class ArchiveCheck {
         }
         require(businessUsesPrivateGson, "no business class references the packaged private Gson types");
         checkDriver(jar, names);
+        String license = text(jar, "META-INF/cpi18n/LICENSE");
+        require(license.startsWith("MIT License") && license.contains("SmallGodGold") && license.contains("XueBaiXD"),
+                "missing cpi18n license or copyright attribution");
+        String notices = text(jar, "META-INF/cpi18n/THIRD-PARTY.txt");
+        for (String component : Arrays.asList("Gson", "OpenCC", "MySQL Connector/J")) {
+            require(notices.contains(component), "missing attribution: " + component);
+        }
+        require(text(jar, "META-INF/cpi18n/Apache-2.0.txt").contains("END OF TERMS AND CONDITIONS"),
+                "missing Apache 2.0 license text");
+        require(text(jar, "LICENSE").contains("MySQL Connector/J"), "missing Connector/J license");
 
         String pluginText = text(jar, "plugin.yml");
         checkPlugin(pluginText, parseYaml(pluginText, "plugin.yml"));
@@ -257,9 +267,10 @@ public final class ArchiveCheck {
     private static void checkPlugin(String text, YamlConfiguration y) {
         String path = "plugin.yml";
         expect(path + ":name", "cpi18n", y.get("name"));
-        expect(path + ":version", "1.5.1", y.get("version"));
+        expect(path + ":version", "1.5.2", y.get("version"));
         expect(path + ":author", "SmallGodGold", y.get("author"));
         expect(path + ":maintainer", "XueBaiXD", y.get("maintainer"));
+        expect(path + ":website", "https://github.com/XueBaiXD/cpi18n", y.get("website"));
         expect(path + ":main", MAIN, y.get("main"));
         expect(path + ":api-version (string)", "1.13", y.get("api-version"));
         expect(path + ":softdepend", SOFT_DEPEND, y.get("softdepend"));

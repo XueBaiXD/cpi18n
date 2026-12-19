@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <groupId>cn.comicalpixel</groupId><artifactId>cpi18n</artifactId><version>1.5.1</version><packaging>jar</packaging>
+    <groupId>cn.comicalpixel</groupId><artifactId>cpi18n</artifactId><version>1.5.2</version><packaging>jar</packaging>
     <name>cpi18n</name>
+    <url>https://github.com/XueBaiXD/cpi18n</url>
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://github.com/XueBaiXD/cpi18n/blob/main/LICENSE</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
     <properties><maven.compiler.release>8</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><cpi18n.buildDirectory>${project.basedir}/target</cpi18n.buildDirectory></properties>
     <repositories>
         <repository><id>spigotmc-repo</id><url>https://hub.spigotmc.org/nexus/content/repositories/snapshots/</url></repository>
@@ -23,6 +31,13 @@
         <directory>${cpi18n.buildDirectory}</directory>
         <finalName>cpi18n-${project.version}</finalName>
         <resources>
+            <!-- Keep the plugin license separate from the JDBC driver's root LICENSE. -->
+            <resource>
+                <directory>${project.basedir}</directory>
+                <targetPath>META-INF/cpi18n</targetPath>
+                <filtering>false</filtering>
+                <includes><include>LICENSE</include></includes>
+            </resource>
             <resource><directory>src/main/resources</directory><filtering>true</filtering><includes><include>plugin.yml</include></includes></resource>
             <resource><directory>src/main/resources</directory><filtering>false</filtering><excludes><exclude>plugin.yml</exclude></excludes></resource>
         </resources>
