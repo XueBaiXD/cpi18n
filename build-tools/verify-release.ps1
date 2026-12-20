@@ -31,8 +31,8 @@ function Run-Java([string]$Tool, [string[]]$Arguments) {
 }
 
 $artifact = Require-File $Jar
-if ([IO.Path]::GetFileName($artifact) -cnotmatch '^cpi18n-1\.5\.3\.jar$') {
-    throw 'Select exactly cpi18n-1.5.3.jar; no implicit latest/intermediate artifact.'
+if ([IO.Path]::GetFileName($artifact) -cnotmatch '^cpi18n-1\.5\.4\.jar$') {
+    throw 'Select exactly cpi18n-1.5.4.jar; no implicit latest/intermediate artifact.'
 }
 if (!$Java8Home) { $Java8Home = 'C:\Program Files\Java\azul-1.8.0_492' }
 if (!$Java21Home) { $Java21Home = 'C:\Program Files\Java\jdk-21' }
@@ -50,7 +50,7 @@ $core = @(
     Artifact org.ow2.asm asm-tree '9.7.1'
 )
 $optional = if (!$ArchiveOnly) { @(
-    if ($PlaceholderApiJar) { Require-File $PlaceholderApiJar } else { Artifact me.clip placeholderapi '2.11.6' }
+    if ($PlaceholderApiJar) { Require-File $PlaceholderApiJar } else { Artifact maven.modrinth placeholderapi '2.11.6' }
     if ($PacketEventsJar) { Require-File $PacketEventsJar } else { Artifact com.github.retrooper packetevents-api '2.14.0' }
     Artifact net.kyori adventure-api '4.17.0'
     Artifact net.kyori adventure-key '4.17.0'
@@ -102,8 +102,8 @@ try {
         }
     }
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $artifact).Hash -ne $hash) { throw 'Input jar changed during verification.' }
-    if ($ArchiveOnly) { Write-Host "PASS archive only: cpi18n 1.5.3 ($hash)" }
-    else { Write-Host "PASS cpi18n 1.5.3 ($hash)" }
+    if ($ArchiveOnly) { Write-Host "PASS archive only: cpi18n 1.5.4 ($hash)" }
+    else { Write-Host "PASS cpi18n 1.5.4 ($hash)" }
 } finally {
     foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process') }
     # Never enumerate/delete target or its jars. Only delete the exact private directory we created.

@@ -267,7 +267,7 @@ public final class ArchiveCheck {
     private static void checkPlugin(String text, YamlConfiguration y) {
         String path = "plugin.yml";
         expect(path + ":name", "cpi18n", y.get("name"));
-        expect(path + ":version", "1.5.3", y.get("version"));
+        expect(path + ":version", "1.5.4", y.get("version"));
         expect(path + ":author", "SmallGodGold", y.get("author"));
         expect(path + ":maintainer", "XueBaiXD", y.get("maintainer"));
         expect(path + ":website", "https://github.com/XueBaiXD/cpi18n", y.get("website"));

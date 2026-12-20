@@ -11,7 +11,7 @@
 | [<img src="https://avatars.githubusercontent.com/u/133474289?s=96" width="48" alt="comicalpixel">](https://github.com/comicalpixel) | [<img src="https://avatars.githubusercontent.com/u/279242511?s=96" width="48" alt="XueBaiXD">](https://github.com/XueBaiXD) |
 | [SmallGodGold(Xiaol789zxc)](https://github.com/comicalpixel) | [XueBaiXD](https://github.com/XueBaiXD) |
 
-- 版本：1.5.3
+- 版本：1.5.4
 - 字节码：Java 8；运行时 JDK 由你的服务端决定，不是所有 MC 版本都能用 Java 8 启动。
 - 可选依赖：PacketEvents（按 2.14.0 API 编译，仅发包翻译与相关保护需要）；PlaceholderAPI（按 2.11.6 API 编译，仅占位符需要）。两个插件彼此独立。
 - 不依赖 ProtocolLib。cpi18n 运行时不下载任何依赖，也不读取、覆盖或清理旧版留下的依赖 jar。
@@ -19,7 +19,7 @@
 
 ## 开源与下载
 
-自 1.5.2 起，cpi18n 以 [MIT 许可证](LICENSE) 开源：[GitHub 仓库](https://github.com/XueBaiXD/cpi18n) · [1.5.3 成品与校验值](https://github.com/XueBaiXD/cpi18n/releases/tag/v1.5.3) · [对应版本源码 ZIP](https://github.com/XueBaiXD/cpi18n/archive/refs/tags/v1.5.3.zip)。服主请下载 JAR；从源码构建请解压 ZIP，按下方[构建与检查](#构建与检查)操作。
+自 1.5.2 起，cpi18n 以 [MIT 许可证](LICENSE) 开源：[GitHub 仓库](https://github.com/XueBaiXD/cpi18n) · [1.5.4 成品与校验值](https://github.com/XueBaiXD/cpi18n/releases/tag/v1.5.4) · [对应版本源码 ZIP](https://github.com/XueBaiXD/cpi18n/archive/refs/tags/v1.5.4.zip)。服主请下载 JAR；从源码构建请解压 ZIP，按下方[构建与检查](#构建与检查)操作。
 
 使用或分发本项目代码时，请保留 SmallGodGold、XueBaiXD 的版权声明和 MIT 许可文本。第三方组件沿用各自的许可。Gson、OpenCC 词典数据和 MySQL Connector/J 的来源及许可见[第三方说明](src/main/resources/META-INF/cpi18n/THIRD-PARTY.txt)；JAR 内的 `META-INF/cpi18n/LICENSE` 是插件的 MIT 许可，根目录的 `LICENSE` 是 MySQL Connector/J 的许可文件。
 
@@ -33,7 +33,7 @@
 
 ## 安装
 
-1. 停服并备份原插件。将旧 cpi18n 移出 `plugins/`，再放入 `cpi18n-1.5.3.jar`。保留原有的 `plugins/cpi18n/` 数据目录。
+1. 停服并备份原插件。将旧 cpi18n 移出 `plugins/`，再放入 `cpi18n-1.5.4.jar`。保留原有的 `plugins/cpi18n/` 数据目录。
 2. 只需要帮助、语言选择或语言设置时，无需安装其他插件。需要翻译其他插件的数据包时，手动安装与服务器相容的 [PacketEvents](https://github.com/retrooper/packetevents/releases) Bukkit/Spigot 插件；需要变量时，手动安装 [PlaceholderAPI](https://github.com/PlaceholderAPI/PlaceholderAPI/releases)。开发期 Maven 依赖不等于可部署的服务端插件。
 3. 正常启动即可；不会在服务器根目录生成依赖缓存，不再需要“先下载、再重启”两次启动。仅在 cpi18n 自己的数据目录中生成或读取配置、语言、词典等文件。
 4. 旧版本可能已在 `plugins/` 放过 PacketEvents，升级不会帮你删除或覆盖它。若有同名插件多份，请先确认其他插件是否使用，再由服主手动处理。
@@ -245,7 +245,7 @@ entries:
 
 英文匹配忽略大小写和连续空格，同一起点的词条优先匹配最长短语。`en` 用作反向译文，`zh_tw` 省略时从简体转换。自定义词优先于旧整句缓存和自动识别的专有名词；实际玩家名、账号字段、命令、链接和占位符仍受保护。发往远程的句子使用标记代替已命中的术语，本地还原时采用对应译文。
 
-1.5.3 内置 1516 条基础词条，另有 6 份可选模块共 629 条（部分键重叠）。主词典中识别为旧默认值的修订项，在加载时采用新译文，不回写磁盘。已有的不同译文和 `terms.custom.yml` 中的覆盖项仍然优先。
+1.5.4 内置 1516 条基础词条，另有 6 份可选模块共 629 条（部分键重叠）。主词典中识别为旧默认值的修订项，在加载时采用新译文，不回写磁盘。已有的不同译文和 `terms.custom.yml` 中的覆盖项仍然优先。
 
 升级可以保留 `temp.yml`。**旧版没有校验指纹的译文不会直接命中**，首次遇到未覆盖的句子可能需要重新请求。新版按条记录保存时间和指纹，复核翻译源、模型、场景、文本与相关本地译法，减少旧译文遮盖新词条的问题。`storage.cache-days` 默认 30 天，0 表示不按时间过期。容量满时轮换最早写入的记录；聊天和离线词典的新结果只缓存在内存。旧文件中的原文按字面读取，包括句首、句末和连续的点。无法解析整个文件时，插件暂停写回并提示管理员。修复文件后执行 `/cpi18n reload` 可重新读取。
 
@@ -256,7 +256,9 @@ entries:
 
 ## 构建与检查
 
-在工程根目录使用 JDK 21 和 Maven 3.9，执行 `mvn -B -U package`。依赖由 POM 解析，不需要 `libs/` 或本地服务端。输出为 `target/cpi18n-1.5.3.jar`；不要使用 `original-` 开头的中间文件。正式 JAR 包含私有命名空间的 Gson 和 MySQL 驱动，不包含 PacketEvents 或 PlaceholderAPI，不做混淆。
+PlaceholderAPI 2.11.6 编译依赖通过 Modrinth Maven 获取，CI 核对作者发布到 Hangar 的同版本文件 SHA-256。该依赖仅用于编译，不会随插件打包。
+
+在工程根目录使用 JDK 21 和 Maven 3.9，执行 `mvn -B -U package`。依赖由 POM 解析，不需要 `libs/` 或本地服务端。输出为 `target/cpi18n-1.5.4.jar`；不要使用 `original-` 开头的中间文件。正式 JAR 包含私有命名空间的 Gson 和 MySQL 驱动，不包含 PacketEvents 或 PlaceholderAPI，不做混淆。
 
 `.github/workflows/build.yml` 在 `main` 推送、面向 `main` 的 PR 或手动触发时构建。回归范围包括词典、玩家名与术语、计分板、物品、窗口、NMS 反射、偏好存储和重载。可用 PowerShell 运行 `build-tools/tests/verify-translation.ps1` 做 Java 8/21 隔离源码测试，再用 [静态验收脚本](build-tools/verify/README.md) 的 `-ArchiveOnly` 模式核对 JAR 和资源。脚本的两个 JDK 路径可通过参数指定。静态验收不执行成品插件，不启动游戏或服务器，也无法证明实际服内延迟。
 
