@@ -24,13 +24,15 @@ messages:
       hint: "&7查看更多語言"
   command:
     set: "%prefix%&a語言已切換為 &f%name%&a。"
+    reset: "%prefix%&a已清除手動選擇，將自動比對用戶端語言；若無相符語言則使用伺服器預設語言。"
+    reset-failed: "%prefix%&c無法清除語言偏好，請稍後再試或聯絡管理員。"
     invalid: "%prefix%&c未知的語言：&f%input%"
     available: "%prefix%&7可用語言：%locales%"
     player-only: "%prefix%&c只有玩家可以使用該指令。"
     no-permission: "%prefix%&c你沒有權限使用該指令。"
     reloaded: "%prefix%&a設定已重新載入。"
     reload-failed: "%prefix%&c設定重新載入失敗，請查看主控台。"
-    usage: "%prefix%&7用法：&b/lang &f<語言> &8| &b/cpi18n reload"
+    usage: "%prefix%&7用法：&b/lang &f<語言|reset> &8| &b/cpi18n reload"
     unknown: "%prefix%&c未知子指令。輸入 /cpi18n help 查看說明。"
     reload-cache-warning: "%prefix%&e設定已重新載入。翻譯快取發生問題，詳情請見主控台。"
     permission-required: "%prefix%&c需要權限 &f%permission%"
@@ -95,6 +97,37 @@ messages:
     stats-timing: |-
       &3  本機 P95 &f%localP95Us% µs  &7佇列 P95 &f%queueP95Ms% ms  &7提升優先順序 &f%promoted%  &7視窗失效 &f%closedViews%
       &3  即時完整 &f%ready% &8(&b%readyPct%％&8)  &7部分譯文 &f%partial%  &7原文回退 &f%fallback%
+    scenes:
+      header: "&3首屏完整命中率 &8· &7完整 / 部分 / 回退"
+      row: "&3  %scene% &b%rate%％ &8· &f%ready% &8/ &f%partial% &8/ &f%fallback%"
+      empty: "&7目前沒有各場景的首屏翻譯紀錄。"
+      chat: "聊天"
+      actionbar: "動作列"
+      title: "主標題"
+      subtitle: "副標題"
+      inventory: "背包"
+      window: "視窗標題"
+      item-name: "物品名稱"
+      item-lore: "物品說明"
+      scoreboard: "計分板"
+      entity: "實體名稱"
+      tab: "玩家清單"
+      bossbar: "首領血條"
+      other: "其他"
+    doctor:
+      title: "%prefix%&b本機診斷 &8· &7不連線至資料庫或遠端翻譯服務"
+      no-player: "&3  NMS &8· &7沒有線上玩家，未偵測玩家控制代碼和用戶端語言。"
+      nms: "&3  NMS &8· &7可讀取玩家控制代碼 %handle%  &7可讀取用戶端語言 %locale%"
+      translation: "&3  翻譯 &f%enabled% &8· &7遠端提供者 &f%remote%"
+      sample: "&3  視窗樣本 &8→ &b%locale% &8· &7來源 &f%source%  &7略過原因 &f%reason%"
+      failed: "%prefix%&c本機樣本預覽失敗，請檢查翻譯設定與詞典。"
+    benchmark:
+      busy: "%prefix%&e已有本機效能測試正在執行，請稍後再試。"
+      failed: "%prefix%&c本機預覽失敗或翻譯服務已切換，請稍後再試。"
+      result: |-
+        %prefix%&b本機預覽效能 &8· &f%locale% &8· &7完成 &f%count%&8/&f%limit%  &7譯文有變化 &f%changed%
+        &3  平均 &f%average% µs &8· &7P95 &f%p95% µs &8· &7固定樣本，不連網、不寫入翻譯快取
+      limited: "&3  &e已提前停止，僅統計完成的預覽。"
     dependency:
       summary: "%prefix%&7Java &f%java%  &7環境相容 &f%compatible%"
       hooks: "%prefix%&7封包翻譯 &f%packets%  &7PAPI 擴充 &f%papi%"
@@ -173,6 +206,7 @@ messages:
       next: "&b下一頁 &3»"
       close: "&c關閉面板"
       stats: "&3◆ &b翻譯統計"
+      doctor: "&3◆ &b本機診斷"
       missing-top: "&3◆ &b高頻缺譯"
       terms-list: "&3◆ &b增量術語"
       terms-conflicts: "&3◆ &b術語衝突"
@@ -183,6 +217,8 @@ messages:
       protect-list: "&3◆ &b保護詞數量"
       debug: "&3◆ &b除錯狀態"
     terms:
+      exported: "%prefix%&a已匯出 &f%count% &a筆自訂術語至 &b%file%"
+      export-failed: "%prefix%&c無法匯出。請檢查增量詞典中的無效、重複或敏感內容，以及 exports 目錄的安全性與寫入權限。"
       audit:
         usage: |-
           %prefix%&b/cpi18n terms check &f<詞條> &8| &bsearch &f<關鍵字> [頁碼] &8· &7精確查詢或模糊搜尋
@@ -255,6 +291,7 @@ messages:
         admin: "&b/cpi18n admin &8· &7開啟唯讀管理面板"
         open: "&b/lang  &8· &7開啟語言選單"
         select: "&b/lang &f<語言>  &8· &7切換語言"
+        reset: "&b/lang reset  &8· &7清除手動選擇，恢復自動比對語言"
         help: "&b/cpi18n help &f[頁碼]  &8· &7查看指令說明"
         version: "&b/cpi18n version  &8· &7查看版本"
         reload: "&b/cpi18n reload  &8· &7重新載入設定與語言包"
@@ -262,10 +299,12 @@ messages:
         set: "&b/cpi18n set &f<玩家> &f<語言>  &8· &7設定玩家語言"
         languages: "&b/cpi18n languages  &8· &7列出語言包"
         dependency: "&b/cpi18n dependency  &8· &7查看依賴狀態"
+        doctor: "&b/cpi18n doctor  &8· &7離線診斷依賴、NMS、設定與翻譯"
         validate: "&b/cpi18n validate  &8· &7檢查設定、語言包、詞典與快取"
         test: "&b/cpi18n test &f<語言> [--context=情境] <文字>  &8· &7本機預覽，不連線"
         trace: "&b/cpi18n trace &f<語言> [--context=情境] <文字>  &8· &7診斷譯文來源與略過原因"
-        stats: "&b/cpi18n stats  &8· &7查看翻譯、缺漏、延遲與佇列統計"
+        benchmark: "&b/cpi18n benchmark &f[1–256]  &8· &7非同步測量本機預覽，預設 64 次，時間上限 250 ms"
+        stats: "&b/cpi18n stats  &8· &7查看各場景首屏命中率、缺漏、延遲與佇列"
         missing: "&b/cpi18n missing list &f[頁碼]  &8· &7按次數查看缺少的介面譯文"
         missing-top: "&b/cpi18n missing top  &8· &7查看最常缺少譯文的 10 筆原文"
         missing-ignore: "&b/cpi18n missing ignore &f<ID>  &8· &7忽略該筆紀錄"
@@ -280,6 +319,7 @@ messages:
         terms: "&b/cpi18n terms list &f[頁碼] &8| &bfind &f<關鍵字> [頁碼] &8· &7瀏覽增量術語\n&3  » &bcheck &f<詞條> &8| &bsearch &f<關鍵字> &8| &bconflicts &8| &bvalidate &8· &7診斷詞典與場景"
         terms-remove: "&b/cpi18n terms remove &f<原文>  &8· &7移除增量術語，原文可含空格"
         terms-reload: "&b/cpi18n terms reload  &8· &7僅重新載入詞典"
+        terms-export: "&b/cpi18n terms export  &8· &7僅匯出自訂術語至 exports，不覆寫現有檔案"
         terms-add: "&b/cpi18n terms add &f<原文> &8=> &f<譯文>  &8· &7新增術語"
         protect: "&b/cpi18n protect list  &8· &7查看保護詞數量"
         protect-edit: "&b/cpi18n protect &f<add 或 remove> &f<詞>  &8· &7編輯保護詞"

@@ -5,7 +5,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * MySQL 不可用时的内存存储。
+ * 仅在本次运行中保留玩家的手选语言。
  */
 public final class MemoryStorage implements Storage {
 
@@ -23,6 +23,11 @@ public final class MemoryStorage implements Storage {
     @Override
     public void saveLocale(UUID uuid, String locale) {
         locales.put(uuid, locale);
+    }
+
+    @Override
+    public void deleteLocale(UUID uuid) {
+        locales.remove(uuid);
     }
 
     @Override

@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
+import net.bai.cpi18n.translate.ChatEcho;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -66,15 +67,18 @@ public final class RemoteTranslator implements Translator {
         LANGUAGE_NAMES.put("fil", "菲律宾语");
     }
 
-    // TextProtection 已将动态值替换为 {#n}。这里只保护余下的原样片段，不再识别数值或账号。
+    // 服务层已经用 {#n} 遮盖动态值。独立调用仍须保护格式、命令和未模板化的数值。
     private static final String COLOR = "(?i:[§&](?:x(?:[§&][0-9a-f]){6}|#[0-9a-f]{6}|[0-9a-fk-orx]))";
     private static final String HEX = "(?i:#[0-9a-f]{6})";
     private static final String PLACEHOLDER = "%[^%\\s{}]+%|%%|%(?:\\d+\\$)?[-+,#]*\\d*(?:\\.\\d+)?[a-zA-Z]";
-    private static final String COMMAND = "(?<![a-zA-Z0-9_])/[a-zA-Z_][a-zA-Z0-9_:.-]*";
+    private static final String COMMAND = "(?<![a-zA-Z0-9_])/[\\p{L}_][\\p{L}\\p{N}_:.-]*";
+    private static final String NUMBER = "(?<![a-zA-Z0-9_])[-+]?[$€£¥￥]?[0-9０-９]+(?:[.,:/-][0-9０-９]+)*"
+            + "(?:[%％万萬亿億]|[kKmMbBsShHdD])?(?![a-zA-Z0-9_])";
     private static final String SYMBOLS = "[\\p{So}\\p{Co}\\u2190-\\u21ff\\u2500-\\u27bf\\u2b00-\\u2bff"
             + "\\ufe0f\\u200d\\x{1f3fb}-\\x{1f3ff}|•·»«›‹]+|[-=+#*_~:]{3,}";
     private static final Pattern MASK = Pattern.compile(COLOR + "|" + HEX + "|" + PLACEHOLDER
-            + "|\\$?\\{[^{}]+\\}|<[^<>]+>|" + COMMAND + "|\\[(?:" + SYMBOLS + ")\\]|" + SYMBOLS
+            + "|\\$?\\{[^{}]+\\}|<[^<>]+>|" + ChatEcho.COMMAND_INPUT + "|" + COMMAND
+            + "|" + NUMBER + "|" + TextProtection.HAN_COUNT + "|\\[(?:" + SYMBOLS + ")\\]|" + SYMBOLS
             + "|\\h{2,}|^\\h|\\h$|[\\h&&[^ ]]|(?i:\\b(?:comicalpixel|comical)\\b)");
     private static final Pattern RESTORE = Pattern.compile("\\{[0-9]{1,3}\\}");
     private static final Pattern WRAPPED_MARKER = Pattern.compile("[$%％＆&/@]\\{[0-9]+\\}[%％]?|\\{[0-9]+\\}[%％]");
@@ -124,10 +128,12 @@ public final class RemoteTranslator implements Translator {
             i++;
         }
         if (i == text.length()) return false;
-        if (hasCredential(text)) return true;
+        if (hasCredential(text) || ChatEcho.isPrivateMessage(text) || ChatEcho.isChannelMessage(text)) return true;
         // 颜色可能插在命令名或字段中间；先检查原文，避免把形如颜色或标签的值一起剥掉。
         Matcher style = STRIP_STYLE.matcher(text);
-        return style.find() && hasCredential(style.replaceAll(""));
+        if (!style.find()) return false;
+        String plain = style.replaceAll("");
+        return hasCredential(plain) || ChatEcho.isPrivateMessage(plain) || ChatEcho.isChannelMessage(plain);
     }
 
     // Exact, public enchantment labels only. "Access token ..." and labels followed by a value
@@ -160,7 +166,7 @@ public final class RemoteTranslator implements Translator {
 
     private final String endpoint;
     private final String model;
-    private final String apiKey;
+    private final String providerCredential;
     private final int connectTimeoutMs;
     private final int readTimeoutMs;
     private final int maxTokens;
@@ -170,7 +176,7 @@ public final class RemoteTranslator implements Translator {
                             int maxTokens, DictionaryTranslator converter) {
         this.endpoint = buildEndpoint(apiBase);
         this.model = model == null || model.trim().isEmpty() ? "Index-Translate-35B-A3B" : model.trim();
-        this.apiKey = apiKey == null ? "" : apiKey.trim();
+        this.providerCredential = apiKey == null ? "" : apiKey.trim();
         this.readTimeoutMs = Math.max(1000, timeoutMs);
         this.connectTimeoutMs = Math.max(500, Math.min(3000, timeoutMs / 2));
         this.maxTokens = Math.max(64, Math.min(MAX_TOKENS_CAP, maxTokens));
@@ -196,7 +202,7 @@ public final class RemoteTranslator implements Translator {
     }
 
     private boolean containsKey(String value) {
-        return !apiKey.isEmpty() && value.contains(apiKey);
+        return !providerCredential.isEmpty() && value.contains(providerCredential);
     }
 
     public int getTimeoutMillis() {
@@ -215,7 +221,8 @@ public final class RemoteTranslator implements Translator {
 
     String translate(String text, String sourceLocale, String targetLocale, String profile, String scene) throws Exception {
         if (text == null || text.isEmpty()) return text;
-        if (text.length() > MAX_INPUT_CHARS || containsKey(text) || isSensitive(text)) return null;
+        if (text.length() > MAX_INPUT_CHARS || containsKey(text) || isSensitive(text)
+                || ChatEcho.plain(text).startsWith("/") || TextProtection.unmaskedField(text)) return null;
         Masked masked = mask(text);
         if (CONTROL.matcher(masked.text).find()) return null;
         if (!LETTER.matcher(masked.text).find()) return text;
@@ -242,7 +249,7 @@ public final class RemoteTranslator implements Translator {
     private static String hint(String profile, String scene) {
         String mode;
         switch (profile) {
-            case "prison": mode = "监狱服，注意区分矿区、晋级、转生和采矿"; break;
+            case "prison": mode = "监狱服。Mine 作地点指矿区，作动作指挖矿；Rank Up 是晋级，Prestige 是转生，Sell All 指出售全部矿物"; break;
             case "bedwars": mode = "起床战争"; break;
             case "skywars": mode = "空岛战争"; break;
             case "survival": mode = "生存服"; break;
@@ -264,7 +271,9 @@ public final class RemoteTranslator implements Translator {
             case "bossbar": place = "首领栏进度提示"; break;
             default: place = "游戏界面或系统消息";
         }
-        return "服务器：" + mode + "。显示位置：" + place + "。";
+        String action = "item-lore".equals(scene) || "item-name".equals(scene)
+                ? "区分目的地和点击动作；Sell All 是全部出售操作。" : "";
+        return "服务器：" + mode + "。显示位置：" + place + "。" + action;
     }
 
     private static String buildPrompt(String text, String sourceLocale, String targetLocale, String profile, String scene) {
@@ -336,7 +345,7 @@ public final class RemoteTranslator implements Translator {
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             connection.setRequestProperty("Accept", "application/json");
             connection.setRequestProperty("User-Agent", "Index-Translate-Client/1.0");
-            if (!apiKey.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + apiKey);
+            if (!providerCredential.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + providerCredential);
             try (OutputStream output = connection.getOutputStream()) {
                 output.write(body);
             }

@@ -74,11 +74,20 @@ public final class GameTemplates {
                     String to = replace((String) row.get(target), new HashMap<>(slots), false);
                     if (to == null) continue;
                     translations.put(target + '\0' + from, to);
+                    String time = slots.get("time");
+                    if (time != null && target.equals("en")) {
+                        // Mirror the generated duration forms for Chinese -> English too. A
+                        // configured exact sentence (including its own unit) always wins.
+                        for (String[] unit : UNITS) {
+                            String label = unit[source.equals("zh_tw") ? 2 : 1];
+                            variants.putIfAbsent("en\0" + from.replace(time, time + label),
+                                    to.replace(time, time + " " + unit[0] + "s"));
+                        }
+                    }
                     if (variant == null) continue;
                     String key = target + '\0' + variant;
                     variants.put(key, to);
                     // A duration can also appear mid-sentence. Explicit unit translations win.
-                    String time = slots.get("time");
                     if (time == null) continue;
                     for (String[] unit : UNITS) {
                         String label = unit[target.equals("zh_tw") ? 2 : 1];
@@ -119,7 +128,9 @@ public final class GameTemplates {
 
     public String render(String text, String target) {
         if (translations.isEmpty() || text == null || target == null || text.isEmpty()) return null;
-        String locale = target.startsWith("en") ? "en" : target;
+        String locale = target.toLowerCase(Locale.ROOT).replace('-', '_');
+        if (locale.startsWith("en")) locale = "en";
+        else if ("zh_hk".equals(locale) || "zt".equals(locale)) locale = "zh_tw";
         String result = renderLine(text, locale);
         if (result != null || !locale.startsWith("zh") || text.indexOf(' ') < 0) return result;
         return broadcast(text, locale);
@@ -198,13 +209,15 @@ public final class GameTemplates {
             lower = text.substring(0, trailing.start()).toLowerCase(Locale.ROOT);
             value = translations.get(prefix + lower);
         }
-        if (value == null && !locale.equals("en")) value = variants.get(prefix + english(lower));
+        if (value == null) value = variants.get(prefix + (locale.equals("en") ? lower : english(lower)));
         return value == null ? null : value + suffix;
     }
 
     /** Canonical keys only: the configured output, stored values and original spelling never pass through here. */
     private static String english(String line) {
         String key = line;
+        if (key.equals("you can't mine here") || key.equals("you can’t mine here")
+                || key.equals("you can not mine here")) return "you cannot mine here";
         if (key.startsWith("you do")) key = NEGATIVE.matcher(key).replaceFirst("you do not have ");
         if (key.startsWith("you ")) key = RANK_UP.matcher(key).replaceFirst(" to rank up");
         if (key.startsWith("click here ")) return PLURAL.matcher(key).replaceAll("$1");
@@ -221,7 +234,8 @@ public final class GameTemplates {
             }
         }
         if (key.contains(" prestige")) {
-            key = key.replace(" reached prestige level ", " reached prestige ").replace(" prestiged to ", " reached prestige ");
+            key = key.replace(" prestiged to prestige ", " reached prestige ")
+                    .replace(" prestiged to ", " reached prestige ").replace(" reached prestige level ", " reached prestige ");
         }
         if (key.startsWith("you received ") || key.startsWith("you bought ") || key.startsWith("you sold ")
                 || key.startsWith("you picked up ")) {

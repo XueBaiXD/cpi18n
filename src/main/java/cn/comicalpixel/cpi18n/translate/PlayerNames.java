@@ -14,9 +14,11 @@ import java.util.regex.Pattern;
 /** Packet and worker threads never query Bukkit. Offline protection expires even on a quiet server. */
 public final class PlayerNames {
     // Do not register a rank, an entire chat prefix or arbitrary words from a decorated display name.
-    private static final String RANK = "(?:\\[[^\\]\\r\\n]{1,32}\\]|【[^】\\r\\n]{1,32}】)";
+    private static final String RANK = "(?:\\[[^\\]\\r\\n]{1,32}\\]|【[^】\\r\\n]{1,32}】|"
+            + "<[^<>\\r\\n]{1,24}>|\\([^()\\r\\n]{1,24}\\)|《[^》\\r\\n]{1,24}》)";
     private static final Pattern DISPLAY = Pattern.compile(
-            "(?:" + RANK + "\\s*){0,3}[~～]?([\\p{L}\\p{N}_]{1,16})(?:\\s*" + RANK + ")?");
+            "(?:" + RANK + "\\h*(?:[»┃|›]\\h*)?){0,4}[~～]?([.*]?[\\p{L}\\p{N}_][\\p{L}\\p{N}_-]{0,15})"
+            + "(?:\\h*" + RANK + "){0,2}");
     private final Set<String> online = ConcurrentHashMap.newKeySet();
     private final Map<String, String> nicknames = new ConcurrentHashMap<>();
     private final Map<String, Integer> aliasCounts = new ConcurrentHashMap<>();
@@ -86,7 +88,7 @@ public final class PlayerNames {
     }
 
     public boolean contains(String name) {
-        if (name == null || name.isEmpty() || name.length() > 16) return false;
+        if (name == null || name.isEmpty() || name.length() > 17) return false;
         String key = name.toLowerCase(Locale.ROOT);
         if (online.contains(key) || aliasCounts.containsKey(key)) return true;
         Long at = recent.get(key);

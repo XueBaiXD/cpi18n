@@ -9,6 +9,9 @@ import org.bukkit.entity.Player;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Formats command text in the recipient's language and exempts the result from packet translation. */
@@ -33,16 +36,40 @@ public final class CommandMessages {
     }
 
     public void send(CommandSender sender, String key, String... placeholders) {
-        String message = text(sender, key, placeholders);
-        exempt(sender, message);
-        sender.sendMessage(message);
+        sendFormatted(sender, text(sender, key, placeholders));
     }
 
     /** Keep free-form results out of both immediate and ordered chat translation. */
     void sendLocal(CommandSender sender, String key, String... placeholders) {
-        String message = text(sender, key, placeholders);
+        send(sender, key, placeholders);
+    }
+
+    void sendFormatted(CommandSender sender, String message) {
         exempt(sender, message);
         sender.sendMessage(message);
+    }
+
+    /** Denominator includes both provisional results and original text, never just successful translations. */
+    static int readyPercent(long[] counts) {
+        if (counts == null || counts.length < 3 || counts[0] < 0 || counts[1] < 0 || counts[2] < 0) return -1;
+        double total = (double) counts[0] + counts[1] + counts[2];
+        return total == 0 ? -1 : (int) (100.0 * counts[0] / total);
+    }
+
+    List<String> sceneLines(CommandSender sender, Map<String, long[]> snapshot) {
+        List<String> lines = new ArrayList<>();
+        for (Map.Entry<String, long[]> row : snapshot.entrySet()) {
+            long[] counts = row.getValue();
+            int percent = readyPercent(counts);
+            if (percent < 0) continue;
+            String scene = FeatureCommandRouter.CONTEXTS.contains(row.getKey()) ? row.getKey() : "other";
+            if (lines.isEmpty()) lines.add(text(sender, "scenes.header"));
+            lines.add(text(sender, "scenes.row", "scene", text(sender, "scenes." + scene),
+                    "rate", String.valueOf(percent), "ready", String.valueOf(counts[0]),
+                    "partial", String.valueOf(counts[1]), "fallback", String.valueOf(counts[2])));
+        }
+        if (lines.isEmpty()) lines.add(text(sender, "scenes.empty"));
+        return lines;
     }
 
     public void helpLink(CommandSender sender, String key, String command, boolean navigate, String... placeholders) {

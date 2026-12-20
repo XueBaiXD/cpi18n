@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 内置离线词典翻译器：不联网、同步返回结果。
@@ -78,7 +80,12 @@ public final class DictionaryTranslator implements Translator {
     }
 
     private static final PlayerNames NO_PLAYERS = new PlayerNames();
-    private static final java.util.regex.Pattern FORMAT = java.util.regex.Pattern.compile("(?i)§[0-9a-fk-orx]");
+    private static final Pattern FORMAT = Pattern.compile("(?i)[§&](?:#[0-9a-f]{6}|[0-9a-fk-orx])");
+    private static final String COLORS = "(?:[§&](?:#[0-9a-f]{6}|[0-9a-fk-orx]))*+";
+    private static final Pattern ACTION_LABEL = Pattern.compile("(?i)^(" + COLORS + ")"
+            + "(?:((?:left |right )?click to) (" + COLORS + "))?"
+            + "(mine|prestige|sell all)(?: (" + COLORS + "\\{#0\\}" + COLORS + "))?"
+            + "(?: (blocks?|ores?|items?))?([!！.。]?" + COLORS + ")$");
     private final Map<String, Entry> englishIndex = new LinkedHashMap<>();
     private final Set<String> phraseWords = new HashSet<>();
     private final Map<String, Entry> simplifiedIndex = new HashMap<String, Entry>();
@@ -144,7 +151,7 @@ public final class DictionaryTranslator implements Translator {
         if (value.isEmpty()) {
             return false;
         }
-        if (value.indexOf('§') >= 0) value = FORMAT.matcher(value).replaceAll("").trim();
+        if (value.indexOf('§') >= 0 || value.indexOf('&') >= 0) value = FORMAT.matcher(value).replaceAll("").trim();
         return protectedWords.contains(value.toLowerCase(Locale.ROOT));
     }
 
@@ -252,11 +259,52 @@ public final class DictionaryTranslator implements Translator {
         }
         Entry exact = englishIndex.get(text.toLowerCase(Locale.ROOT));
         if (exact != null) return output(exact, target);
+        if (target.startsWith("zh")) {
+            String action = actionLabel(text, target);
+            if (action != null) return action;
+        }
         String translated = translateEnglish(text, target);
         if ("zh_tw".equals(target)) {
             translated = convert(translated, toTraditional);
         }
         return translated;
+    }
+
+    // Only a complete instruction changes the sense of a noun. A bare Mine, Prestige or Sell All
+    // keeps its selected dictionary/profile meaning; already masked custom terms are never guessed.
+    private String actionLabel(String text, String target) {
+        Matcher m = ACTION_LABEL.matcher(text);
+        if (!m.matches()) return null;
+        String verb = m.group(4).toLowerCase(Locale.ROOT);
+        String click = m.group(2), count = m.group(5), noun = m.group(6);
+        if (click == null && noun == null || !englishIndex.containsKey(verb)) return null;
+        boolean tw = "zh_tw".equals(target);
+        String action;
+        if ("mine".equals(verb)) {
+            if (noun != null && noun.regionMatches(true, 0, "item", 0, 4)) return null;
+            action = noun == null ? (tw ? "挖礦" : "挖矿") : "挖掘";
+        } else if ("prestige".equals(verb)) {
+            if (noun != null || count != null) return null;
+            action = tw ? "轉生" : "转生";
+        } else {
+            if (count != null) return null;
+            action = noun == null ? output(englishIndex.get(verb), target) : "出售全部";
+        }
+        StringBuilder result = new StringBuilder(m.group(1));
+        if (click != null) {
+            Entry prefix = englishIndex.get(click.toLowerCase(Locale.ROOT));
+            if (prefix == null) return null;
+            result.append(output(prefix, target)).append(m.group(3));
+        }
+        result.append(action);
+        if (count != null) result.append(count).append(tw ? "個" : "个");
+        if (noun != null) {
+            Entry item = englishIndex.get(noun.toLowerCase(Locale.ROOT));
+            if (item == null) item = lookupSingular(noun);
+            if (item == null) return null;
+            result.append(output(item, target));
+        }
+        return result.append(m.group(7)).toString();
     }
 
     private void loadTerms(ConfigurationSection config) {

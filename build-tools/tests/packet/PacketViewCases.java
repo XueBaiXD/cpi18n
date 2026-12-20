@@ -26,6 +26,7 @@ public final class PacketViewCases {
         batchAndReload();
         bounds();
         menus();
+        slotRefreshes();
         System.out.println("PASS display originals, late completion, metadata lifetimes, batching, reload, window tokens");
     }
 
@@ -134,6 +135,9 @@ public final class PacketViewCases {
         for (int i = 0; i < 129; i++) check(state.watch(tab, new CompletableFuture<>()) == (i < 128), "job cap");
         state.remember(View.tab(new String(new char[32769]), "B"));
         check(!state.snapshot(true, false, false).refresh(), "oversize retained stale tab");
+        View next = View.tab("reopened", "footer");
+        state.remember(next);
+        check(state.watch(next, new CompletableFuture<>()), "old callbacks starved replacement tab");
     }
 
     private static boolean closed(Ticket ticket) throws Exception {
@@ -154,12 +158,50 @@ public final class PacketViewCases {
         check(window.complete(a, true) == null && window.complete(b, true) == next, "stale completion");
         Ticket switched = window.refresh("zh");
         check(closed(next) && !window.begin(next, true), "delayed update after locale switch");
+        check(!window.begin(switched, true), "refresh without a translated item");
+        CompletableFuture<Void> translated = new CompletableFuture<>();
+        check(window.watch(switched, translated, 13) && window.complete(translated, true) == switched, "translate slot");
         check(window.begin(switched, true) && window.refreshing(switched), "refresh recursion guard");
+        check(!window.watch(switched, new CompletableFuture<>(), 13), "remote refresh observed itself");
         window.end(switched);
         window.reset(0);
         check(closed(switched) && !window.current(switched) && window.items(4, "zh") == null, "stale after close");
         Ticket last = window.reset(4, "en");
         window.close();
         check(closed(last) && !window.current(last) && !window.begin(last, true), "disconnect or shutdown");
+    }
+
+    private static void slotRefreshes() throws Exception {
+        WindowState window = new WindowState();
+        Ticket shop = window.reset(7, "zh_cn");
+        window.closeWindow(6); // delayed close of the previous chest
+        check(window.current(shop) && !closed(shop), "stale close invalidated shop");
+        CompletableFuture<Void> buy = new CompletableFuture<>(), price = new CompletableFuture<>();
+        check(window.watch(shop, buy, 11) && !window.watch(shop, buy, 13), "duplicate buy buttons");
+        check(window.watch(shop, price, 15), "price on a different item");
+        window.replace(shop, 11);
+        check(window.complete(buy, true) == shop && window.delayTicks() == 2, "lost second buy button");
+        check(window.complete(price, true) == null && window.delayTicks() == 1, "unmerged price refresh");
+        window.replace(shop, 13);
+        check(window.begin(shop, true), "price was still visible");
+        window.end(shop);
+        check(!window.begin(shop, true), "duplicate scheduled task");
+
+        CompletableFuture<Void> oldPage = new CompletableFuture<>(), sold = new CompletableFuture<>();
+        window.watch(shop, oldPage, 45);
+        window.watch(shop, sold, 19);
+        window.replace(shop, 19); // SET_SLOT changed item to air before the response
+        check(window.complete(sold, true) == null, "refreshed sold item");
+        check(window.complete(oldPage, true) == shop, "missing initial page refresh");
+        window.replace(shop, -1); // WINDOW_ITEMS replaced the page before the scheduled tick
+        check(!window.begin(shop, true), "old page refreshed new contents");
+        for (int i = 0; i < 128; i++) check(window.watch(shop, new CompletableFuture<>(), i), "job cap too small");
+        check(!window.watch(shop, new CompletableFuture<>(), 2), "job cap ignored");
+        window.closeWindow(7);
+        check(closed(shop) && window.items(7, "zh_cn") == null, "item revived closed menu");
+        Ticket reopened = window.reset(7, "zh_cn");
+        CompletableFuture<Void> newPage = new CompletableFuture<>();
+        check(window.watch(reopened, newPage, 1), "stale jobs starved new window");
+        check(window.complete(newPage, false) == null && !window.begin(reopened, true), "failed job refreshed");
     }
 }

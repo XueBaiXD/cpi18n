@@ -23,5 +23,8 @@
 /plugins/
 /temp.yml
 /untranslated.yml
+/player-locales/
+/exports/
+/language-locks.yml
 /spec.md
 /tasks.md

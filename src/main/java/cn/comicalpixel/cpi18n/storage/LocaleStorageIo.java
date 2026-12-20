@@ -10,7 +10,12 @@ import java.util.concurrent.TimeUnit;
 
 /** Fixed FIFO lanes shared across storage reloads. No per-player queues to keep after logout. */
 public final class LocaleStorageIo {
-    private final ExecutorService[] lanes = new ExecutorService[4];
+    static final int LANE_COUNT = 4;
+    private final ExecutorService[] lanes = new ExecutorService[LANE_COUNT];
+
+    static int lane(UUID id) {
+        return Math.floorMod(id.hashCode(), LANE_COUNT);
+    }
 
     public LocaleStorageIo() {
         for (int i = 0; i < lanes.length; i++) {
@@ -27,7 +32,7 @@ public final class LocaleStorageIo {
         return CompletableFuture.supplyAsync(() -> {
             try { return action.call(); }
             catch (Exception e) { throw new CompletionException(e); }
-        }, lanes[Math.floorMod(id.hashCode(), lanes.length)]);
+        }, lanes[lane(id)]);
     }
 
     /** Called after swapping the backend, under the same lock as all submissions. */
@@ -36,9 +41,13 @@ public final class LocaleStorageIo {
             old.close();
             return CompletableFuture.completedFuture(null);
         }
-        CompletableFuture<?>[] barriers = new CompletableFuture<?>[lanes.length];
-        for (int i = 0; i < lanes.length; i++) barriers[i] = CompletableFuture.runAsync(() -> {}, lanes[i]);
-        return CompletableFuture.allOf(barriers).thenRun(old::close);
+        CompletableFuture<?>[] barriers = new CompletableFuture<?>[lanes.length - 1];
+        for (int i = 1; i < lanes.length; i++) barriers[i - 1] = CompletableFuture.runAsync(() -> {}, lanes[i]);
+        // Queue close now, before shutdown. A plain thenRun could close JDBC on the caller's tick.
+        return CompletableFuture.runAsync(() -> {
+            CompletableFuture.allOf(barriers).join();
+            old.close();
+        }, lanes[0]);
     }
 
     public boolean shutdown() {

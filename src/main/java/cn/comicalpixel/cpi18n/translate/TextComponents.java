@@ -212,11 +212,13 @@ public final class TextComponents {
         return string(action) && expected.equals(action.getAsString());
     }
 
-    private static final Pattern ACCOUNT = Pattern.compile("[~～]?[\\p{L}\\p{N}_]{1,16}");
+    private static final Pattern ACCOUNT = Pattern.compile("[~～]?[.*]?[\\p{L}\\p{N}_][\\p{L}\\p{N}_-]{0,15}");
     private static final Pattern UNSAFE_TOOLTIP = Pattern.compile(
             "(?i)(?:^\\s*(?:\\{|\\[\\s*[\\{\"\\[]|\\[[bil];)|\\{[^{}\\r\\n]*:|(?:^|\\s)(?:/[a-z]|https?://|minecraft:))");
     private static final Pattern MESSAGE_TARGET = Pattern.compile(
-            "(?i)^/(?:[a-z0-9_.-]+:)?(?:msg|tell|w|whisper|pm|dm|realname|whois|profile) +([a-z0-9_]{1,16}) *$");
+            "(?i)^/(?:[a-z0-9_.-]+:)?(?:e?(?:msg|message|tell|w|whisper|pm|dm|m|nick|realname|pay|tp|tpa)"
+            + "|whois|profile|ignore|report|(?:friend|friends|guild|g|party|p|team|clan|gang)\\h+(?:invite|add|kick|promote|join))"
+            + "\\h+([~～]?[.*]?[\\p{L}\\p{N}_-]{1,24})(?:\\h+.*)?$");
 
     private static boolean identity(JsonObject object) {
         if (action(object.get("hoverEvent"), "show_entity") || action(object.get("hover_event"), "show_entity")) return true;
@@ -224,13 +226,15 @@ public final class TextComponents {
         if (string(insertion) && ACCOUNT.matcher(ChatEcho.plain(insertion.getAsString())).matches()) return true;
         // A clickable name is an identity; an unrelated "Click here" button for the same command is not.
         JsonElement click = object.has("clickEvent") ? object.get("clickEvent") : object.get("click_event");
-        if (!string(object.get("text")) || !(action(click, "suggest_command") || action(click, "run_command"))) return false;
+        if (!(action(click, "suggest_command") || action(click, "run_command"))) return false;
         JsonObject event = click.getAsJsonObject();
         JsonElement command = event.has("value") ? event.get("value") : event.get("command");
         if (!string(command)) return false;
         Matcher target = MESSAGE_TARGET.matcher(command.getAsString());
-        String text = ChatEcho.plain(object.get("text").getAsString());
-        return target.matches() && (target.group(1).equalsIgnoreCase(text) || text.startsWith("~")
+        String text = string(object.get("text")) ? ChatEcho.plain(object.get("text").getAsString()) : "";
+        // Empty parents can own a clickable name split between styled children.
+        return target.matches() && (target.group(1).equalsIgnoreCase(text) || text.startsWith("~") || text.startsWith("～")
+                || (text.isEmpty() && object.has("extra"))
                 || (action(click, "suggest_command") && ACCOUNT.matcher(text).matches()));
     }
 
@@ -386,6 +390,7 @@ public final class TextComponents {
     }
 
     private static String limitValue(String value, int softLimit, int hardLimit) {
+        if (protectedLine(value)) return value;
         int visible = visibleLength(value);
         if (visible <= softLimit) {
             return value;

@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Read-only, per-context and per-target indexes. Offsets refer to the caller's plain text. */
 public final class ContextTerms {
@@ -43,8 +45,13 @@ public final class ContextTerms {
     private static final Comparator<Hit> ORDER = Comparator.comparingInt((Hit hit) -> hit.rule.priority).reversed()
             .thenComparingInt(hit -> hit.start - hit.end).thenComparingInt(hit -> hit.start);
     private final Map<String, Map<String, Node>> indexes = new HashMap<>();
+    private final boolean prison;
+    private static final Pattern PRISON_LABEL = Pattern.compile(
+            "^\\h*((?i:(?:left |right )?click to)\\h+)?(?i:(mine|prestige|sell all))"
+            + "(?:\\h*[:：]\\h*.*|\\h+(?:[A-Z]|[0-9]+|%[^%\\s]+%|\\{[^{}\\s]+\\}))?[!！]?\\h*$");
 
     public ContextTerms(ConfigurationSection root) {
+        prison = root != null && "prison".equalsIgnoreCase(root.getString("translation.server-profile", "").trim());
         ConfigurationSection contexts = root == null ? null : root.getConfigurationSection("translation.context-terms");
         if (contexts == null) return;
         for (String name : contexts.getKeys(false)) {
@@ -59,6 +66,10 @@ public final class ContextTerms {
                     continue;
                 }
                 ConfigurationSection rows = (ConfigurationSection) value;
+                if (!key.matches("(?i)[a-z]{2}[-_][a-z]{2}") && (rows.contains("text") || rows.contains("translate"))) {
+                    add(context, "zh_cn", key, rows);
+                    continue;
+                }
                 String locale = language(key);
                 if (locale.isEmpty()) continue;
                 for (Map.Entry<String, Object> row : rows.getValues(false).entrySet()) {
@@ -120,10 +131,36 @@ public final class ContextTerms {
     public java.util.Set<String> scenes() { return java.util.Collections.unmodifiableSet(indexes.keySet()); }
 
     public boolean has(String context, String locale) {
-        if (indexes.isEmpty()) return false;
+        if (indexes.isEmpty() && !prison) return false;
         context = scene(context);
         locale = language(locale);
-        return index(context, locale) != null || (inventoryChild(context) && index("inventory", locale) != null);
+        return index(context, locale) != null || (inventoryChild(context) && index("inventory", locale) != null)
+                || prisonUi(context, locale);
+    }
+
+    private boolean prisonUi(String context, String locale) {
+        return prison && ("zh_cn".equals(locale) || "zh_tw".equals(locale))
+                && (inventoryChild(context) || "inventory".equals(context) || "scoreboard".equals(context)
+                    || "actionbar".equals(context) || "bossbar".equals(context) || "title".equals(context));
+    }
+
+    /** Only fill a missing label. Configured scenes, modules and the live glossary always win. */
+    public List<Match> resolve(String text, String context, String locale, List<Match> fallback) {
+        List<Match> result = find(text, context, locale, fallback);
+        if (!result.isEmpty() || text == null || !prison || !prisonUi(scene(context), language(locale))) return result;
+        Matcher label = PRISON_LABEL.matcher(text);
+        if (!label.find()) return result;
+        String word = label.group(2);
+        boolean tw = "zh_tw".equals(language(locale));
+        String value;
+        if ("mine".equalsIgnoreCase(word)) {
+            // "Mine 50 blocks" is an instruction; "Mine A" is a destination.
+            if (label.group(1) != null) return result;
+            value = tw ? "礦區" : "矿区";
+        } else if ("prestige".equalsIgnoreCase(word)) value = tw ? "轉生" : "转生";
+        else value = tw ? "出售所有礦物" : "出售全部矿物";
+        result.add(new Match(label.start(2), label.end(2), value));
+        return result;
     }
 
     /** Specific scene first, then inherited inventory rules, then intact non-overlapping glossary spans. */

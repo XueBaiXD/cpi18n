@@ -53,14 +53,16 @@ public final class TranslationService {
     private final long queueLifetime;
     private final LongAdder skipped = new LongAdder(), localNanos = new LongAdder(), timed = new LongAdder(),
             expiredJobs = new LongAdder(), queueNanos = new LongAdder(), dequeued = new LongAdder();
-    private static final Set<String> SCENES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+    private static final Set<String> SCENES = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
             "chat", "window", "inventory", "item-name", "item-lore", "entity", "tab", "bossbar",
             "scoreboard", "actionbar", "title", "subtitle")));
     private final String profile;
+    private final Set<String> remoteScenes;
+    private final String providerFingerprint;
+    private final Map<String, LongAdder[]> firstLookups = new LinkedHashMap<>();
     private final List<String> protectedChatPrefixes = new java.util.ArrayList<>();
     private final Set<String> manualWarm;
-    private final LongAdder promoted = new LongAdder(), cancelledViews = new LongAdder(),
-            immediate = new LongAdder(), provisional = new LongAdder(), fallback = new LongAdder();
+    private final LongAdder promoted = new LongAdder(), cancelledViews = new LongAdder();
     private final Durations localTimes = new Durations(), waits = new Durations(), remoteTimes = new Durations();
 
     /** Keep a bounded, allocation-free ring on the hot path. Sorting only happens on /stats. */
@@ -84,7 +86,29 @@ public final class TranslationService {
     /** One lightweight token per open menu, never a Player or an inventory snapshot. */
     public static final class View {
         private volatile boolean closed;
-        public void close() { closed = true; }
+        private Set<Warmup> jobs;
+
+        private synchronized boolean add(Warmup task) {
+            if (closed) return false;
+            if (jobs == null) jobs = new HashSet<>();
+            jobs.add(task);
+            return true;
+        }
+
+        private synchronized void remove(Warmup task) {
+            if (jobs != null) jobs.remove(task);
+        }
+
+        public void close() {
+            Set<Warmup> abandoned;
+            synchronized (this) {
+                closed = true;
+                abandoned = jobs;
+                jobs = null;
+            }
+            // A completion may notify a different window. Never hold the token lock here.
+            if (abandoned != null) for (Warmup job : abandoned) job.unwatch(this);
+        }
     }
 
     private final ThreadLocal<Scope> current = new ThreadLocal<>();
@@ -179,7 +203,12 @@ public final class TranslationService {
     private static final class Cached {
         final String value;
         final long at;
-        Cached(String value, long at) { this.value = value; this.at = at; }
+        final String fingerprint;
+        Cached(String value, long at, String fingerprint) {
+            this.value = value;
+            this.at = at;
+            this.fingerprint = fingerprint;
+        }
     }
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
     private final Set<String> cacheOrder = new LinkedHashSet<>();
@@ -195,11 +224,10 @@ public final class TranslationService {
 
     /** 长期保留的译文缓存（不含聊天内容），下次启动直接命中，减少远程请求。 */
     private final File cacheFile;
-    private final Map<String, String> persisted = new LinkedHashMap<>();
-    private final Map<String, Long> savedAt = new LinkedHashMap<>();
+    private final Map<String, Cached> persisted = new LinkedHashMap<>();
     private boolean diskDirty;
     // Guard pending writes with persisted; disk I/O uses the service monitor, never the packet-thread lock.
-    private final Map<String, String> pendingWrites = new LinkedHashMap<>();
+    private final Map<String, Cached> pendingWrites = new LinkedHashMap<>();
     private volatile boolean cacheReadFailed;
     private volatile boolean cacheWarning;
     private volatile boolean retired;
@@ -234,6 +262,10 @@ public final class TranslationService {
         }
         this.cacheLimit = Math.max(1000, cacheLimit);
         this.skipTargetScript = skipTargetScript;
+        this.remoteScenes = RemotePolicy.enabledScenes(plugin.getConfig());
+        this.providerFingerprint = providerFingerprint(plugin.getConfig());
+        for (String scene : SCENES) firstLookups.put(scene, counters());
+        firstLookups.put("other", counters());
         this.cacheFile = new File(plugin.getDataFolder(), "temp.yml");
         this.remotePolicy = new RemotePolicy(plugin.getConfig().getInt("translation.remote.max-requests-per-minute", 120));
         this.templates = new GameTemplates(templateRows(plugin.getConfig()));
@@ -243,7 +275,7 @@ public final class TranslationService {
         this.queueLifetime = TimeUnit.MILLISECONDS.toNanos(Math.max(100, Math.min(60000,
                 plugin.getConfig().getInt("translation.remote.max-queue-ms", 5000))));
         if (loadDisk) {
-            loadCacheFile();
+            loadCacheFile(false);
             samples.refresh(this::isSampleSolved);
         }
         int threads = Math.max(1, Math.min(16, plugin.getConfig().getInt("translation.prefetch-threads", 2)));
@@ -261,7 +293,12 @@ public final class TranslationService {
                     }
                 },
                 new ThreadPoolExecutor.AbortPolicy());
-        // 每 5 分钟把新增译文落盘，避免服务器直接关闭时丢失；退出时还会再保存一次
+        // A reload candidate must never write anything before the handoff succeeds.
+        if (loadDisk) startPersistence();
+    }
+
+    private void startPersistence() {
+        if (persistTask != null) return;
         try {
             this.persistTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin,
                     this::saveAll, 20L * 300L, 20L * 300L);
@@ -505,7 +542,7 @@ public final class TranslationService {
         }
         if (input.hasTerms && !needsTranslation(input.text, target)) {
             customHits.increment();
-            if (mode != Mode.BLOCKING) immediate.increment();
+            if (mode != Mode.BLOCKING) firstLookup(0);
             return input.restore(input.text, original);
         }
         String text = input.text;
@@ -514,7 +551,7 @@ public final class TranslationService {
         if (cached != null) {
             samples.observe(sampleContext(), target, text, false);
             cacheHits.increment();
-            if (mode != Mode.BLOCKING) immediate.increment();
+            if (mode != Mode.BLOCKING) firstLookup(0);
             return input.restore(cached, original);
         }
         String local = probeDictionary(text, target);
@@ -528,7 +565,7 @@ public final class TranslationService {
         if (submit) {
             UiSamples.Pending ticket = samples.pending(sampleContext(), target, text);
             if (mode == Mode.PREFETCH) {
-                Warmup job = prefetch(text, target, key, persist, executor, false);
+                Warmup job = prefetch(text, target, key, persist, executor, "prewarm".equals(context()));
                 trackSample(ticket, job, key);
                 if (observe != null) observe.accept(job);
             } else {
@@ -543,9 +580,7 @@ public final class TranslationService {
         // Count non-blocking lookups, not packets. An unchanged or partially translated lookup
         // is not a first-hit even when its eventual asynchronous result succeeds.
         if (mode != Mode.BLOCKING) {
-            if (original.equals(result)) fallback.increment();
-            else if (incomplete) provisional.increment();
-            else immediate.increment();
+            firstLookup(original.equals(result) ? 2 : incomplete ? 1 : 0);
         }
         if (input.hasTerms) customHits.increment();
         else if (original.equals(result)) unchanged.increment();
@@ -607,6 +642,23 @@ public final class TranslationService {
         return result;
     }
 
+    private static LongAdder[] counters() {
+        return new LongAdder[]{new LongAdder(), new LongAdder(), new LongAdder()};
+    }
+
+    private void firstLookup(int outcome) {
+        LongAdder[] row = firstLookups.get(context());
+        (row == null ? firstLookups.get("other") : row)[outcome].increment();
+    }
+
+    /** Detached snapshots of non-blocking lookups: ready, partial, fallback. Never include skipped text. */
+    public Map<String,long[]> sceneStats() {
+        Map<String,long[]> snapshot = new LinkedHashMap<>();
+        firstLookups.forEach((scene, row) -> snapshot.put(scene,
+                new long[]{row[0].sum(), row[1].sum(), row[2].sum()}));
+        return snapshot;
+    }
+
     public Map<String,Long> stats() {
         Map<String,Long> result = new LinkedHashMap<>();
         result.put("requests", requests.sum());
@@ -632,7 +684,12 @@ public final class TranslationService {
         result.put("queueP95Ms", waits.p95(TimeUnit.MILLISECONDS));
         result.put("promoted", promoted.sum());
         result.put("closedViews", cancelledViews.sum());
-        long ready = immediate.sum(), partial = provisional.sum(), raw = fallback.sum();
+        long ready = 0, partial = 0, raw = 0;
+        for (LongAdder[] row : firstLookups.values()) {
+            ready += row[0].sum();
+            partial += row[1].sum();
+            raw += row[2].sum();
+        }
         result.put("ready", ready);
         result.put("partial", partial);
         result.put("fallback", raw);
@@ -698,8 +755,9 @@ public final class TranslationService {
 
     /** A sampled phrase keeps its original UI context even though it is queued as background work. */
     public boolean warmSample(UiSamples.Row sample) {
-        if (!remoteAvailable() || !samples.canPrewarm(sample)) return false;
+        if (!samples.canPrewarm(sample)) return false;
         try (Scope ignored = scope(null, sampleScene(sample))) {
+            if (!remoteAvailable()) return false;
             String key = cacheKey(sample.locale, sample.text);
             if (queued.containsKey(key) || cached(key) != null || remotePolicy.recentlyMissed(key)) return false;
             TextProtection input = prepare(sample.text, sample.locale);
@@ -723,13 +781,13 @@ public final class TranslationService {
         if ((cached(key) != null) || remotePolicy.recentlyMissed(key)) return READY;
         boolean background = "prewarm".equals(context());
         Warmup active = queued.get(key);
-        if (active != null) return reuse(active, background);
+        if (active != null && reuse(active, background)) return active;
         String local = probeDictionary(text, target);
         if (!requiresRemote(text, target, local)) {
             if (!local.isEmpty() && !local.equals(text)) remember(key, local, System.currentTimeMillis());
             return READY;
         }
-        return prefetch(text, target, key, persist, executor, background);
+        return prefetch(text, target, key, persist, executor == null ? prefetchExecutor : executor, background);
     }
 
     private boolean requiresRemote(String text, String target, String local) {
@@ -753,20 +811,22 @@ public final class TranslationService {
 
     /** 只计算词典结果，不写缓存，避免影响后续的远程判断。 */
     private String probeDictionary(String text, String targetLocale) {
-        String template = templates.render(text, targetLocale);
-        if (template != null) return template;
-        if (translator == null) {
-            return text;
-        }
         try {
-            String detected = detectLanguage(text);
-            String source = detected == null ? sourceLocale : detected;
-            String translated = dictionary == null ? translator.translate(text, source, targetLocale)
-                    : dictionary.translatePrepared(text, source, targetLocale);
-            return translated == null || translated.trim().isEmpty() ? text : translated.trim();
+            return localTranslation(text, targetLocale);
         } catch (Exception e) {
             return text;
         }
+    }
+
+    private String localTranslation(String text, String targetLocale) throws Exception {
+        String template = templates.render(text, targetLocale);
+        if (template != null) return template;
+        if (translator == null) return text;
+        String detected = detectLanguage(text);
+        String source = detected == null ? sourceLocale : detected;
+        String translated = dictionary == null ? translator.translate(text, source, targetLocale)
+                : dictionary.translatePrepared(text, source, targetLocale);
+        return translated == null || translated.trim().isEmpty() ? text : translated.trim();
     }
 
     /**
@@ -799,42 +859,102 @@ public final class TranslationService {
      * 后台预热远程翻译，结果写入缓存，后续同类包直接命中缓存。
      * 队列满或已再排队时静默丢弃，避免拖慢主线程。
      */
-    private static final class Warmup extends CompletableFuture<Void> {
-        final String scene;
+    private final class Warmup extends CompletableFuture<Void> {
+        final String key, scene;
         final TranslationQueue queue;
+        final long submitted = System.nanoTime();
+        final TranslationQueue.Task job;
         private Set<View> viewers;
+        private boolean started;
         volatile boolean background, updated, attempted, invalidated;
-        volatile TranslationQueue.Task job;
+        volatile CompletableFuture<String> flight;
 
-        Warmup(String scene, Executor executor, boolean background, View initial) {
-            this.scene = scene;
+        Warmup(String text, String target, String key, boolean persist, Executor executor, boolean background) {
+            this.key = key;
+            this.scene = sceneFor(text);
             this.background = background;
             this.queue = executor instanceof ThreadPoolExecutor
                     && ((ThreadPoolExecutor) executor).getQueue() instanceof TranslationQueue
                     ? (TranslationQueue) ((ThreadPoolExecutor) executor).getQueue() : null;
-            if (initial != null) {
-                viewers = new HashSet<>();
-                viewers.add(initial);
+            if (currentView() != null) viewers = new HashSet<>();
+            long epoch = cacheEpoch;
+            job = new TranslationQueue.Task(background ? "prewarm" : context(),
+                    () -> runRequest(text, target, persist, epoch), submitted + queueLifetime,
+                    () -> drop(expiredJobs), () -> drop(rejected));
+        }
+
+        // Caller holds this job's monitor. A consumer without a token keeps the request alive.
+        boolean watch(View view) {
+            if (view == null) detach();
+            else if (viewers != null && !viewers.contains(view)) {
+                if (!view.add(this)) return false;
+                viewers.add(view);
             }
-        }
-
-        // Null means some other consumer (e.g. equipment, another packet or prewarm) still needs it.
-        synchronized void watch(View view) {
-            if (viewers == null) return;
-            if (view == null || viewers.size() >= 64) viewers = null;
-            else viewers.add(view);
-        }
-
-        synchronized boolean abandoned() {
-            if (viewers == null) return false;
-            for (View view : viewers) if (!view.closed) return false;
             return true;
+        }
+
+        private synchronized void detach() {
+            if (viewers != null) for (View view : viewers) view.remove(this);
+            viewers = null;
+        }
+
+        void unwatch(View view) {
+            synchronized (this) {
+                if (viewers == null || !viewers.remove(view) || !viewers.isEmpty()) return;
+                if (!queued.remove(key, this)) return;
+                invalidated = true;
+            }
+            cancelledViews.increment();
+            invalidate();
+        }
+
+        void drop(LongAdder counter) {
+            if (queued.remove(key, this)) counter.increment();
+            invalidate();
         }
 
         void invalidate() {
             invalidated = true;
-            if (queue != null && job != null) queue.remove(job);
+            if (queue != null) queue.remove(job);
+            if (flight != null) inFlight.remove(key, flight);
+            detach();
             complete(null);
+        }
+
+        void runRequest(String text, String target, boolean persist, long epoch) {
+            boolean abandoned;
+            synchronized (this) {
+                if (started || invalidated || queued.get(key) != this) return;
+                started = true;
+                // close() may still be detaching other jobs from the same window.
+                abandoned = viewers != null && viewers.stream().allMatch(view -> view.closed);
+                if (abandoned) queued.remove(key, this);
+            }
+            if (abandoned) {
+                cancelledViews.increment();
+                invalidate();
+                return;
+            }
+            try {
+                long wait = System.nanoTime() - submitted;
+                dequeued.increment();
+                queueNanos.add(wait);
+                waits.add(wait);
+                if (wait >= queueLifetime) {
+                    expiredJobs.increment();
+                    return;
+                }
+                if (epoch == cacheEpoch && !retired) {
+                    if (cached(key) != null) updated = true;
+                    else if (remotePolicy.cooldown() == 0 && !remotePolicy.recentlyMissed(key)) {
+                        updated = !text.equals(requestRemote(text, target, key, persist, epoch, this));
+                    }
+                }
+            } finally {
+                queued.remove(key, this);
+                detach();
+                complete(null);
+            }
         }
     }
 
@@ -847,57 +967,46 @@ public final class TranslationService {
         return scope == null ? null : scope.view;
     }
 
-    private Warmup reuse(Warmup task, boolean background) {
-        task.watch(currentView());
-        if (!background && task.background) {
-            task.background = false;
-            if (task.queue != null && task.queue.promote(task.job, context())) promoted.increment();
+    private boolean reuse(Warmup task, boolean background) {
+        synchronized (task) {
+            if (task.invalidated || queued.get(task.key) != task) return false;
+            if (task.started || System.nanoTime() - task.submitted < queueLifetime) {
+                if (task.watch(currentView()) && !background) {
+                    task.background = false;
+                    if (!task.started && task.queue != null && task.queue.promote(task.job, context())) promoted.increment();
+                }
+                return true;
+            }
+            // Don't attach a new live viewer to stale work just because no sweep has run yet.
+            if (!queued.remove(task.key, task)) return false;
         }
-        return task;
+        expiredJobs.increment();
+        task.invalidate();
+        return false;
     }
 
     private Warmup prefetch(String text, String target, String key, boolean persist,
                             Executor executor, boolean background) {
-        long epoch = cacheEpoch, submitted = System.nanoTime();
-        Warmup task = new Warmup(sceneFor(text), executor, background, currentView());
-        task.job = new TranslationQueue.Task(background ? "prewarm" : context(), () -> {
-            try {
-                long wait = System.nanoTime() - submitted;
-                dequeued.increment();
-                queueNanos.add(wait);
-                waits.add(wait);
-                if (wait >= queueLifetime) {
-                    expiredJobs.increment();
-                    return;
-                }
-                if (task.abandoned()) {
-                    cancelledViews.increment();
-                    return;
-                }
-                if (queued.get(key) == task && epoch == cacheEpoch && remoteAvailable()
-                        && cached(key) == null && !remotePolicy.recentlyMissed(key)) {
-                    task.updated = !text.equals(requestRemote(text, target, key, persist, epoch, task));
-                }
-            } finally {
-                queued.remove(key, task);
-                task.complete(null);
+        Warmup task;
+        for (;;) {
+            Warmup previous = queued.get(key);
+            if (previous != null) {
+                if (reuse(previous, background)) return previous;
+                continue;
             }
-        }, submitted + queueLifetime, () -> {
-            if (queued.remove(key, task)) expiredJobs.increment();
-            task.invalidate();
-        });
-        Warmup previous = queued.putIfAbsent(key, task);
-        if (previous != null) return reuse(previous, background);
+            task = new Warmup(text, target, key, persist, executor, background);
+            synchronized (task) {
+                if (queued.putIfAbsent(key, task) != null) continue;
+                if (!retired && task.watch(currentView())) break;
+            }
+            task.drop(cancelledViews);
+            return task;
+        }
         try {
-            executor.execute(task.job);
-            // A viewer may have arrived after publication but before executor admission.
-            if (background && !task.background && task.queue != null && task.queue.promote(task.job, task.scene)) {
-                promoted.increment();
-            }
+            if (!task.invalidated) executor.execute(task.job);
+            if (task.invalidated && task.queue != null) task.queue.remove(task.job);
         } catch (java.util.concurrent.RejectedExecutionException full) {
-            rejected.increment();
-            queued.remove(key, task);
-            task.invalidate();
+            task.drop(rejected);
         }
         return task;
     }
@@ -1067,6 +1176,9 @@ public final class TranslationService {
         CompletableFuture<String> existing;
         synchronized (persisted) {
             if (epoch != cacheEpoch || retired || (owner != null && queued.get(cacheKey) != owner)) return text;
+            String ready = cached(cacheKey);
+            if (ready != null) return ready;
+            if (owner != null) owner.flight = future;
             existing = inFlight.putIfAbsent(cacheKey, future);
         }
         if (existing != null) {
@@ -1089,9 +1201,12 @@ public final class TranslationService {
             if (owner != null) owner.attempted = true;
             String scene = owner == null ? sceneFor(text) : owner.scene;
             String translated = remote.translate(text, source, targetLocale, profile, scene);
+            String fingerprint = persist && translated != null && !translated.equals(text)
+                    ? entryFingerprint(cacheKey, text, targetLocale, translated) : null;
 
             synchronized (persisted) {
-                if (retired || epoch != cacheEpoch || inFlight.get(cacheKey) != future) {
+                if (retired || epoch != cacheEpoch || inFlight.get(cacheKey) != future
+                        || (owner != null && queued.get(cacheKey) != owner)) {
                     future.complete(text);
                     return text;
                 }
@@ -1102,7 +1217,9 @@ public final class TranslationService {
                     return text;
                 }
                 remotePolicy.success(cacheKey);
-                storeRemote(cacheKey, translated, persist);
+                Cached entry = new Cached(translated, System.currentTimeMillis(), fingerprint);
+                remember(cacheKey, entry);
+                if (persist) persistEntry(cacheKey, entry, true);
             }
             samples.resolved(scene, targetLocale, text);
             future.complete(translated);
@@ -1111,7 +1228,8 @@ public final class TranslationService {
             failed.increment();
             future.complete(text);
             synchronized (persisted) {
-                if (retired || epoch != cacheEpoch || inFlight.get(cacheKey) != future) return text;
+                if (retired || epoch != cacheEpoch || inFlight.get(cacheKey) != future
+                        || (owner != null && queued.get(cacheKey) != owner)) return text;
                 RemoteTranslator.HttpFailure http = error instanceof RemoteTranslator.HttpFailure
                         ? (RemoteTranslator.HttpFailure) error : null;
                 int seconds = remotePolicy.fail(cacheKey, http == null ? 0 : http.status,
@@ -1141,8 +1259,12 @@ public final class TranslationService {
     }
 
     private void remember(String key, String value, long at) {
+        remember(key, new Cached(value, at, null));
+    }
+
+    private void remember(String key, Cached entry) {
         synchronized (cacheOrder) {
-            cache.put(key, new Cached(value, at));
+            cache.put(key, entry);
             cacheOrder.remove(key);
             cacheOrder.add(key);
             if (cacheOrder.size() > cacheLimit) {
@@ -1161,34 +1283,53 @@ public final class TranslationService {
     }
 
     // Caller holds persisted. Disk capacity must rotate too; never pin the first N rows forever.
-    private void persistEntry(String key, String value, long at, boolean dirty) {
+    private void persistEntry(String key, Cached entry, boolean dirty) {
         persisted.remove(key);
-        persisted.put(key, value);
-        savedAt.put(key, at);
-        if (dirty) pendingWrites.put(key, value);
+        persisted.put(key, entry);
+        if (dirty) pendingWrites.put(key, entry);
         if (persisted.size() > cacheLimit) {
             String oldest = persisted.keySet().iterator().next();
             persisted.remove(oldest);
             pendingWrites.remove(oldest);
-            savedAt.remove(oldest);
             diskDirty = true;
         }
     }
 
-    private void storeRemote(String key, String translated, boolean persist) {
-        long now = System.currentTimeMillis();
-        remember(key, translated, now);
-        if (persist) synchronized (persisted) {
-            if (!retired) persistEntry(key, translated, now, true);
+    // Freeze this at construction: reloadConfig() can already have changed the old service's plugin.
+    // getEndpoint() is intentionally redacted; include the configured gateway route in the digest.
+    // Credentials, operational limits, prewarm lists and delivery settings are not translation inputs.
+    private String providerFingerprint(org.bukkit.configuration.Configuration config) {
+        if (remote == null) return null;
+        return TranslationCacheFile.fingerprint("cpi18n-remote-v1", sourceLocale, Boolean.toString(skipTargetScript),
+                config.getString("translation.provider", "hybrid").trim().toLowerCase(Locale.ROOT),
+                remote.getEndpoint(), config.getString("translation.remote.api-base", "").trim(),
+                remote.getModel(), config.getString("translation.remote.model", "").trim(),
+                Integer.toString(Math.max(64, Math.min(512, config.getInt("translation.remote.max-tokens", 512)))));
+    }
+
+    // Compare the effective local result for this masked source, not a dictionary size, mtime or
+    // global revision. A partial phrase changed by a module matters; an unrelated edit does not.
+    private String entryFingerprint(String key, String source, String target, String value) {
+        String conversion = null;
+        if (dictionary != null && (target.startsWith("zh_tw") || target.startsWith("zh_hk") || target.equals("zt"))) {
+            conversion = dictionary.translatePrepared(value, "zh_tw", "zh_cn") + '\0' + dictionary.toTraditional(value);
+        }
+        try {
+            // During import a dictionary failure is not the same as a legitimate local miss.
+            return TranslationCacheFile.fingerprint(providerFingerprint, key, detectLanguage(source),
+                    localTranslation(source, target), conversion);
+        } catch (Exception error) {
+            throw new IllegalStateException("无法复核翻译缓存", error);
         }
     }
 
     /** 读取 plugins/cpi18n/temp.yml：非聊天译文长期保留，下次启动直接命中。 */
-    private void loadCacheFile() {
+    private void loadCacheFile(boolean strict) {
         try {
             TranslationCacheFile.Snapshot disk = TranslationCacheFile.read(cacheFile.toPath(), cacheLimit);
             for (Map.Entry<String, String> e : disk.entries.entrySet()) {
-                adoptEntry(e.getKey(), e.getValue(), disk.writtenAt.get(e.getKey()), false);
+                String key = e.getKey();
+                adoptEntry(key, new Cached(e.getValue(), disk.writtenAt.get(key), disk.fingerprints.get(key)), false);
             }
             if (disk.invalid != 0) {
                 cacheWarning = true;
@@ -1197,57 +1338,69 @@ public final class TranslationService {
         } catch (Exception error) {
             cacheReadFailed = true;
             cacheWarning = true;
-            plugin.getLogger().warning("读取翻译缓存 temp.yml 失败，已保留原文件并暂停写回: " + error.getMessage());
+            if (strict) throw new IllegalStateException("读取翻译缓存 temp.yml 失败，已保留原服务", error);
+            plugin.getLogger().warning("读取翻译缓存 temp.yml 失败，已保留原文件并暂停写回: " + error.getClass().getSimpleName());
         }
     }
 
     public boolean hasCacheWarning() { return cacheWarning; }
 
-    // An exact glossary entry edited since the previous save takes priority over its old cached value.
-    private void adoptEntry(String key, String value, long at, boolean dirty) {
+    // Disk and unsaved responses go through exactly the same validation. Never relabel an old
+    // response with a new fingerprint, or persist a local dictionary/template replacement as remote.
+    private void adoptEntry(String key, Cached entry, boolean dirty) {
         int split = key.indexOf('\0');
         String source = key.substring(split + 1);
         long now = System.currentTimeMillis();
-        if (expired(at) || RemoteTranslator.isSensitive(source) || RemoteTranslator.isSensitive(value)) {
+        if (expired(entry.at) || source.length() > 300 || RemoteTranslator.isSensitive(source)
+                || RemoteTranslator.isSensitive(entry.value)) {
             diskDirty = true;
+            return;
+        }
+        // Pre-fingerprint rows are readable for inspection, but need one fresh translation.
+        // An offline service can retain verified-format rows on disk without serving them.
+        if (entry.fingerprint == null) return;
+        if (entry.at > now) entry = new Cached(entry.value, now, entry.fingerprint);
+        if (remote == null) {
+            persistEntry(key, entry, dirty);
             return;
         }
         String target = keyLocale(key, split);
-        if (hasCustomTerms() && !dictionary.customTerms().find(source, target).isEmpty()) {
-            // The stored sentence predates masking this term. Keep reusable {#n} templates instead.
+        int colon = key.indexOf(':');
+        String scene = colon > 0 && colon < split ? key.substring(colon + 1, split) : "";
+        if (!key.equals(cacheKey(target, source, scene))
+                || (hasCustomTerms() && !dictionary.customTerms().find(source, target).isEmpty())
+                || (contextTerms.has(scene, target) && !contextTerms.find(source, scene, target, null).isEmpty())
+                || (target.startsWith("zh") && dictionary != null && dictionary.containsTerm(source))
+                || !entry.fingerprint.equals(entryFingerprint(key, source, target, entry.value))) {
             diskDirty = true;
             return;
         }
-        String updated = templates.render(source, target);
-        if (updated == null && dictionary != null && dictionary.containsTerm(source)) updated = probeDictionary(source, target);
-        if (updated != null && !updated.isEmpty() && !updated.equals(value)) {
-            dirty = true;
-            value = updated;
-            at = now;
-        }
-        remember(key, value, Math.min(now, at));
-        persistEntry(key, value, Math.min(now, at), dirty);
+        remember(key, entry);
+        persistEntry(key, entry, dirty);
     }
 
     /** The old timer and reload cannot write the same file concurrently. Only unsaved entries override disk. */
     public synchronized void transferCacheTo(TranslationService next) {
-        if (persistTask != null) persistTask.cancel();
-        synchronized (persisted) {
-            retired = true;
-            synchronized (next.persisted) {
-                next.loadCacheFile();
-                Map<String,String> carried = next.cacheReadFailed ? persisted : pendingWrites;
-                for (Map.Entry<String, String> e : carried.entrySet()) {
-                    next.adoptEntry(e.getKey(), e.getValue(), savedAt.get(e.getKey()), pendingWrites.containsKey(e.getKey()));
-                }
-            }
-            pendingWrites.clear();
-        }
+        if (next == this || retired || next.retired) throw new IllegalStateException("无效的翻译服务迁移");
+        // The service monitor excludes the old timer. Do not stop it, retire this service or
+        // consume any pending writes until all potentially failing imports have succeeded.
+        synchronized (next.persisted) { next.loadCacheFile(true); }
         next.exemptions.putAll(exemptions);
         synchronized (playerTexts) {
             synchronized (next.playerTexts) { next.playerTexts.addAll(playerTexts); }
         }
-        next.samples.refresh(next::isSampleSolved);
+        synchronized (persisted) {
+            synchronized (next.persisted) {
+                for (Map.Entry<String, Cached> e : pendingWrites.entrySet()) {
+                    next.adoptEntry(e.getKey(), e.getValue(), true);
+                }
+                next.samples.refresh(next::isSampleSolved);
+            }
+            retired = true;
+            pendingWrites.clear();
+        }
+        stopPersistence();
+        next.startPersistence();
         next.saveCacheFile();
     }
 
@@ -1260,7 +1413,6 @@ public final class TranslationService {
             inFlight.clear();
             pendingWrites.clear();
             persisted.clear();
-            savedAt.clear();
             diskDirty = false;
             clearMemory();
         }
@@ -1305,7 +1457,6 @@ public final class TranslationService {
                     removed |= cache.remove(key) != null;
                 }
                 if (persisted.remove(key) != null) {
-                    savedAt.remove(key);
                     pendingWrites.remove(key);
                     removed = diskDirty = true;
                 }
@@ -1316,34 +1467,32 @@ public final class TranslationService {
     }
 
     private synchronized void saveCacheFile() {
-        Map<String, String> snapshot, batch;
-        Map<String, Long> times;
+        TranslationCacheFile.Snapshot snapshot = new TranslationCacheFile.Snapshot();
+        Map<String, Cached> batch;
         synchronized (persisted) {
             if (retired || cacheReadFailed) return;
             if (lifetime > 0) {
-                java.util.Iterator<Map.Entry<String,Long>> rows = savedAt.entrySet().iterator();
+                java.util.Iterator<Map.Entry<String,Cached>> rows = persisted.entrySet().iterator();
                 while (rows.hasNext()) {
-                    Map.Entry<String,Long> row = rows.next();
-                    if (!expired(row.getValue())) continue;
-                    persisted.remove(row.getKey());
+                    Map.Entry<String,Cached> row = rows.next();
+                    if (!expired(row.getValue().at)) continue;
                     pendingWrites.remove(row.getKey());
                     rows.remove();
                     diskDirty = true;
                 }
             }
             if (pendingWrites.isEmpty() && !diskDirty) return;
-            snapshot = new LinkedHashMap<>(persisted);
-            times = new LinkedHashMap<>(savedAt);
+            persisted.forEach((key, entry) -> snapshot.put(key, entry.value, entry.at, entry.fingerprint));
             batch = new LinkedHashMap<>(pendingWrites);
             pendingWrites.clear();
             diskDirty = false;
         }
         try {
-            TranslationCacheFile.write(cacheFile.toPath(), snapshot, times);
+            TranslationCacheFile.write(cacheFile.toPath(), snapshot);
         } catch (Exception error) {
             synchronized (persisted) {
                 diskDirty = true;
-                for (Map.Entry<String, String> entry : batch.entrySet()) {
+                for (Map.Entry<String, Cached> entry : batch.entrySet()) {
                     if (persisted.containsKey(entry.getKey())) pendingWrites.putIfAbsent(entry.getKey(), entry.getValue());
                 }
             }
@@ -1353,7 +1502,11 @@ public final class TranslationService {
     }
 
     private boolean remoteAvailable() {
-        return !retired && remote != null && remotePolicy.cooldown() == 0;
+        if (retired || remote == null || remoteScenes.isEmpty() || remotePolicy.cooldown() != 0) return false;
+        View view = currentView();
+        if (view != null && view.closed) return false;
+        String scene = context();
+        return scene.isEmpty() || "prewarm".equals(scene) || remoteScenes.contains(scene);
     }
 
     /** Only the intended viewer may bypass translation of an already localized line. */
@@ -1514,31 +1667,40 @@ public final class TranslationService {
         plugin.getLogger().warning(message);
     }
 
-    public synchronized void shutdown() {
+    private void stopPersistence() {
         if (persistTask != null) {
             persistTask.cancel();
             persistTask = null;
         }
+    }
+
+    public synchronized void shutdown() {
         if (!retired) samples.save();
-        // 关闭前把长期译文落盘
         synchronized (persisted) {
             saveCacheFile();
             retired = true;
         }
+        discard();
+    }
+
+    /** Release a rejected reload candidate without writing temp.yml or untranslated.yml. */
+    public synchronized void discard() {
+        synchronized (persisted) { retired = true; }
+        stopPersistence();
         prefetchExecutor.shutdownNow();
         clearMemory();
         exemptions.clear();
         synchronized (playerTexts) {
             playerTexts.clear();
         }
-        for (Warmup task : queued.values()) task.invalidate();
-        queued.clear();
+        queued.forEach((key, task) -> {
+            if (queued.remove(key, task)) task.invalidate();
+        });
         inFlight.clear();
         remotePolicy.clear();
         synchronized (persisted) {
             pendingWrites.clear();
             persisted.clear();
-            savedAt.clear();
         }
     }
 }

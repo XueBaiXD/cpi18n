@@ -109,6 +109,43 @@ public final class ContextCases {
         span(priority.get(1), 5, 12, "挖矿经验");
         span(one(terms, "GOLD", "subtitle", ZH), 0, 4, "GOLD");
         fallbackCases(terms);
+        prisonUi();
+        bilingual();
+    }
+
+    private static void prisonUi() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("translation.server-profile", "prison");
+        config.set("translation.context-terms.item-lore.Prestige.text", "重生");
+        config.set("translation.context-terms.inventory.zh_cn.Mine.translate", false);
+        ContextTerms terms = new ContextTerms(config);
+        CustomTerms custom = new CustomTerms(Arrays.asList(
+                new CustomTerms.Entry("Prestige", "Prestige", "轮回", "輪迴"),
+                new CustomTerms.Entry("Sell All", "Sell All", "一键变卖", "一鍵變賣")));
+        span(terms.resolve("Mine A", "scoreboard", ZH, null).get(0), 0, 4, "矿区");
+        span(terms.resolve("Prestige: 3", "actionbar", "zh-TW", null).get(0), 0, 8, "轉生");
+        span(terms.resolve("Click to Sell All", "item-lore", ZH, null).get(0), 9, 17, "出售全部矿物");
+        span(terms.resolve("Sell All", "item-name", ZH, custom.find("Sell All", ZH)).get(0), 0, 8, "一键变卖");
+        span(terms.resolve("Prestige", "window", ZH, custom.find("Prestige", ZH)).get(0), 0, 8, "轮回");
+        span(terms.resolve("Prestige", "item_lore", ZH, custom.find("Prestige", ZH)).get(0), 0, 8, "重生");
+        span(terms.resolve("mINe", "window", ZH, null).get(0), 0, 4, "mINe");
+        for (String text : Arrays.asList("Mine 5 blocks", "Mine A resets in 10s", "Prestige joined the game",
+                "Player: Mine", "/mine", "Mine_42", "%prestige%")) {
+            check(terms.resolve(text, "scoreboard", ZH, null).isEmpty(), "label escaped into prose: " + text);
+        }
+        check(terms.resolve("Prestige", "chat", ZH, null).isEmpty(), "UI rule leaked into chat");
+        check(terms.resolve("Prestige", "title", "en_us", null).isEmpty(), "Chinese rule applied in reverse");
+    }
+
+    private static void bilingual() {
+        CustomTerms custom = new CustomTerms(Arrays.asList(
+                new CustomTerms.Entry("VIP", "VIP", "贵宾", "貴賓"),
+                new CustomTerms.Entry("Market", "Player Market", "VIP 商店", "貴賓市集"),
+                new CustomTerms.Entry("Rank", "Rank", "等级", null)));
+        span(custom.find("VIP 商店", "zh-TW").get(0), 0, 6, "貴賓市集");
+        span(custom.find("貴賓市集", "EN-us").get(0), 0, 4, "Player Market");
+        check("等级".equals(custom.englishWord("RANK", "zh_tw")), "missing regional fallback");
+        check(custom.find("MineMarket Market_1", "zh_cn").isEmpty(), "partial ID");
     }
 
     private static void fallbackCases(ContextTerms terms) {

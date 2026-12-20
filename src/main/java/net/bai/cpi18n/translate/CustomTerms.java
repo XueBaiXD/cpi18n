@@ -58,14 +58,28 @@ public final class CustomTerms {
     public int size() { return rows.size(); }
 
     public String englishWord(String word, String target) {
-        if (rows.isEmpty() || !target.startsWith("zh")) return null;
+        if (rows.isEmpty() || word == null || target == null) return null;
+        target = locale(target);
+        if (!target.startsWith("zh")) return null;
         Entry row = rows.get(word.toLowerCase(Locale.ROOT));
-        return row == null ? null : "zh_tw".equals(target) ? row.traditional : row.simplified;
+        return row == null ? null : output(row, target);
+    }
+
+    private static String locale(String code) {
+        String key = code.toLowerCase(Locale.ROOT).replace('-', '_');
+        return "zh_hk".equals(key) || "zt".equals(key) ? "zh_tw" : key;
+    }
+
+    private static String output(Entry row, String target) {
+        if (target.startsWith("en")) return row.english;
+        return "zh_tw".equals(target) && row.traditional != null && !row.traditional.isEmpty()
+                ? row.traditional : row.simplified;
     }
     public static String normalize(String value) {
         return value.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
     }
     private static void insert(Node node, String text, Entry entry) {
+        if (text == null || text.isEmpty()) return;
         String key = normalize(text);
         for (int i = 0; i < key.length(); i++) node = node.next.computeIfAbsent(key.charAt(i), c -> new Node());
         node.entry = entry;
@@ -75,16 +89,16 @@ public final class CustomTerms {
     }
 
     public List<Match> find(String text, String target) {
-        boolean toEnglish = target != null && target.startsWith("en");
-        if (isEmpty() || target == null || (!toEnglish && !target.startsWith("zh"))) return Collections.emptyList();
-        boolean traditional = "zh_tw".equals(target);
+        if (isEmpty() || text == null || target == null) return Collections.emptyList();
+        target = locale(target);
+        boolean toEnglish = target.startsWith("en");
+        if (!toEnglish && !target.startsWith("zh")) return Collections.emptyList();
         List<Match> matches = null;
         for (int start = 0; start < text.length(); start++) {
             if (start > 0 && word(text.charAt(start)) && word(text.charAt(start - 1))) continue;
-            char initial = Character.toLowerCase(text.charAt(start));
-            // A manual zh_tw alias can be different from a character-by-character conversion.
-            Node node = toEnglish || (!english.next.containsKey(initial) && chinese.next.containsKey(initial))
-                    ? chinese : english;
+            // A bilingual label (e.g. "VIP 商店") may share its first letter with an unrelated
+            // English row. Follow both paths, preferring the explicit source on an equal span.
+            Node source = toEnglish ? null : english, alias = chinese;
             Entry best = null;
             int end = start;
             for (int i = start; i < text.length(); i++) {
@@ -93,15 +107,19 @@ public final class CustomTerms {
                     c = ' ';
                     while (i + 1 < text.length() && Character.isWhitespace(text.charAt(i + 1))) i++;
                 }
-                node = node.next.get(Character.toLowerCase(c));
-                if (node == null) break;
-                if (node.entry != null && (i + 1 == text.length() || !word(c) || !word(text.charAt(i + 1)))) {
-                    best = node.entry;
+                char folded = Character.toLowerCase(c);
+                if (source != null) source = source.next.get(folded);
+                if (alias != null) alias = alias.next.get(folded);
+                if (source == null && alias == null) break;
+                Entry entry = source == null ? null : source.entry;
+                if (entry == null && alias != null) entry = alias.entry;
+                if (entry != null && (i + 1 == text.length() || !word(c) || !word(text.charAt(i + 1)))) {
+                    best = entry;
                     end = i + 1;
                 }
             }
             if (best == null) continue;
-            String value = toEnglish ? best.english : traditional ? best.traditional : best.simplified;
+            String value = output(best, target);
             if (matches == null) matches = new ArrayList<>();
             matches.add(new Match(start, end, value));
             start = end - 1;

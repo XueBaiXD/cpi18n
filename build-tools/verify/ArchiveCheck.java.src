@@ -68,7 +68,7 @@ public final class ArchiveCheck {
             }
         }
         checkManifest(jar);
-        for (String file : Arrays.asList(MAIN.replace('.', '/') + ".class", EXT + "FeatureManager.class",
+        for (String file : Arrays.asList(MAIN.replace('.', '/') + ".class", EXT + "FeatureManager.class", EXT + "storage/FileStorage.class",
                 EXT + "translate/ContextTerms.class", EXT + "translate/GameTemplates.class", EXT + "translate/UiSamples.class",
                 EXT + "translate/ServerProfile.class", EXT + "translate/ChatEcho.class", EXT + "command/AdminPanel.class",
                 EXT + "command/TermDiagnostics.class", EXT + "packet/DisplayState.class", EXT + "packet/WindowState.class",
@@ -267,7 +267,7 @@ public final class ArchiveCheck {
     private static void checkPlugin(String text, YamlConfiguration y) {
         String path = "plugin.yml";
         expect(path + ":name", "cpi18n", y.get("name"));
-        expect(path + ":version", "1.5.2", y.get("version"));
+        expect(path + ":version", "1.5.3", y.get("version"));
         expect(path + ":author", "SmallGodGold", y.get("author"));
         expect(path + ":maintainer", "XueBaiXD", y.get("maintainer"));
         expect(path + ":website", "https://github.com/XueBaiXD/cpi18n", y.get("website"));
@@ -282,7 +282,7 @@ public final class ArchiveCheck {
             string(y, "commands." + command + ".usage", path);
         }
         expect(path + ":permissions.cpi18n.use.default", Boolean.TRUE, y.get("permissions.cpi18n.use.default"));
-        for (String permission : Arrays.asList("admin", "reload", "test", "trace", "stats", "missing", "missing.edit", "terms.edit", "cache.clear")) {
+        for (String permission : Arrays.asList("admin", "reload", "doctor", "benchmark", "test", "trace", "stats", "missing", "missing.edit", "terms.edit", "terms.export", "cache.clear")) {
             String key = "permissions.cpi18n." + permission + ".default";
             expect(path + ":" + key, "op", y.get(key));
         }
@@ -349,7 +349,7 @@ public final class ArchiveCheck {
         expect(path + ":translation.dictionary.zh-tw-map", TRADITIONAL, y.get("translation.dictionary.zh-tw-map"));
         require(Arrays.asList("dictionary", "hybrid").contains(string(y, "translation.provider", path)),
                 path + ": unsupported translation.provider");
-        require(Arrays.asList("memory", "mysql").contains(string(y, "storage.type", path)), path + ": unsupported storage.type");
+        expect(path + ":new installation storage", "file", string(y, "storage.type", path));
         require(y.isInt("gui.rows") && y.getInt("gui.rows") >= 1 && y.getInt("gui.rows") <= 6,
                 path + ": gui.rows must be an integer from 1 to 6");
         require(y.isBoolean("translation.enabled") && y.isBoolean("packets.enabled"),
@@ -362,7 +362,7 @@ public final class ArchiveCheck {
                 "messages.gui.name", "messages.gui.selected-name", "messages.gui.code", "messages.command.terms.applied",
                 "messages.command.terms.inactive", "messages.command.terms.saved", "messages.gui.selected", "messages.command.set", "messages.command.invalid", "messages.command.available",
                 "messages.command.player-only", "messages.command.no-permission", "messages.command.reloaded",
-                "messages.command.reload-failed", "messages.command.usage", "messages.gui.next.name", "messages.gui.previous.name",
+                "messages.command.reset", "messages.command.reset-failed", "messages.command.reload-failed", "messages.command.usage", "messages.gui.next.name", "messages.gui.previous.name",
                 "messages.command.status.yes", "messages.command.status.no", "messages.command.reload-cache-warning",
                 "messages.command.help.entries.terms-reload", "messages.command.help.entries.terms-remove",
                 "messages.command.help.entries.cache-remove", "messages.command.stats", "messages.command.preview.result",

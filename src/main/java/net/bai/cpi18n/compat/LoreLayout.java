@@ -29,7 +29,8 @@ public final class LoreLayout {
     private static final Pattern PROSE = Pattern.compile("[\\p{L}][\\p{L}\\p{M} ,，、'’\\-]*[.!?。！？]?");
     private static final Pattern LABEL = Pattern.compile("(?i)^(?:(?:(?:shift|left|right)[ -])*(?:click|press|sneak)"
             + "|damage|defen[sc]e|health|armor|durability|level|rarity|cost|price|requires?|cooldown|when (?:in|on|equipped)"
-            + "|attack (?:damage|speed)|critical (?:chance|damage)|soulbound|unbreakable|not trade?able|cannot be traded)\\b"
+            + "|attack (?:damage|speed)|crit(?:ical)? (?:chance|damage)|soulbound|unbreakable|not trade?able|cannot be traded"
+            + "|buy|sell|purchase|upgrade|reward|progress|balance|remaining|left click|right click)\\b"
             + "|^(?:点击|點擊|左[键鍵]|右[键鍵]|按下|伤害|傷害|攻击|攻擊|防御|防禦|生命|耐久|价格|價格|等级|等級|冷却|冷卻|不可|无法|無法)");
     private static final Pattern LEAD = Pattern.compile("(?i)^(?:a|an|the|this|these|those|it|you|your|if|when|while|use|hold) ");
     private static final Pattern OPEN_END = Pattern.compile("(?i)(?:,| (?:a|an|the|your|its|of|for|in|to|from|on|with|by|and|or|that|which|can|will|is|are))$");
@@ -52,16 +53,21 @@ public final class LoreLayout {
             + "|\\$?\\{[^{}\\r\\n]{1,128}\\}|<[^<>\\s]{1,128}>";
     private static final String LINK = "(?i:https?://|ftp://|www\\.)[^\\s<>§]+|(?<![\\w.+-])[\\w.+-]++@[\\w.-]+\\.[a-zA-Z]{2,}";
     // Keep command arguments together. A delimiter or an explanatory clause ends the command.
-    private static final String COMMAND = "[/／]++(?:" + FORMAT + ")*+(?:[\\w:.-]++|[\\p{L}\\p{N}_.:-]++)"
+    private static final String COMMAND = "[/／]++(?:" + FORMAT + ")*+(?!\\p{N})(?:[\\w:.-]++|[\\p{L}\\p{N}_.:-]++)"
             + "(?: (?:" + FORMAT + ")*+(?!(?:when|then|to|for|now|and|or)\\b)[\\w@:.+~-]++)*+";
     private static final String VALUE = "(?i:(?<!\\w)x)?[+\\-−]?\\p{Sc}?[+\\-−]?\\p{N}++(?:[.,:/-]\\p{N}++)*+"
-            + "(?:[%％]|(?i:ms|[kmgbshdx])(?=\\d|\\W|$))?";
+            + "(?:[%％]|(?i:ms|[kmgbtshdx])(?=\\d|\\W|$))?";
+    // Never detach a name/ID from an embedded digit and then offer its alphabetic half as a word.
+    private static final String IDENTIFIER = "(?<!\\w)(?:[a-z_]\\w*:[a-z_][a-z0-9_./-]*"
+            + "|(?![xX]\\d)[a-zA-Z_]++[0-9]\\w*|[a-zA-Z]+_\\w+)(?!\\w)";
     private static final String DECORATION = "[\\p{So}\\p{Co}\\u2190-\\u21ff\\u2500-\\u27bf\\u2b00-\\u2bff"
             + "\\ufe0f\\u200d\\x{1f3fb}-\\x{1f3ff}•·»«›‹|/／%％\\[\\]{}<>【】\\p{Zl}\\p{Zp}]"
             + "|[-=+#*_~:]{3,}|(?:[Il](?:" + FORMAT + ")*+){4,}+|\\h{2,}";
     // A language key goes to LanguageManager as one unit; its "18" is not an inline number.
     private static final Pattern TOKEN = Pattern.compile("(i18n:[\\w.-]++)|(" + FORMAT + ")|" + LINK + "|" + PLACEHOLDER + "|"
-            + COMMAND + "|" + VALUE + "|" + DECORATION);
+            + COMMAND + "|" + IDENTIFIER + "|" + VALUE + "|" + DECORATION);
+    private static final Pattern CODES = Pattern.compile(FORMAT);
+    private static final Pattern END_CODES = Pattern.compile("(?:" + FORMAT + ")++\\h*+$");
 
     private LoreLayout() {
     }
@@ -107,7 +113,7 @@ public final class LoreLayout {
                 end++;
             }
             if (end == start + 1) {
-                out.add(single(lines.get(start), localizer));
+                out.add(single(lines.get(start), localizer, localFallback == localizer ? null : localFallback));
             } else {
                 int budget = width > 0 ? Math.min(width, 4096) * 6 : 0;
                 if (budget == 0) {
@@ -137,6 +143,10 @@ public final class LoreLayout {
 
     /** Keep the normal contextual/template path for prose. Only mixed rows need fragment lookups. */
     private static String single(String raw, Function<String, String> localizer) {
+        return single(raw, localizer, null);
+    }
+
+    private static String single(String raw, Function<String, String> localizer, Function<String, String> localFallback) {
         if (raw == null || EMPTY.matcher(raw).matches()) return raw;
         try {
             boolean unquoted = UNQUOTED.matcher(raw).find();
@@ -166,8 +176,18 @@ public final class LoreLayout {
             String before = frame(line);
             String result = json && (raw.contains("hoverEvent") || raw.contains("hover_event"))
                     ? translateNodes(line, text, null, localizer) : line.translate(localizer);
-            if (raw.equals(result) || json != component(result)) return raw;
-            return before.equals(frame(new TextComponents.Message(result))) ? result : raw;
+            if (!raw.equals(result) && json == component(result) && before != null
+                    && before.equals(frame(new TextComponents.Message(result)))) return result;
+            // A sentence lookup can lose an interior colour. Recover only from the local cache
+            // and dictionary; never follow a remote miss with multiple remote fragment requests.
+            if (!json && localFallback != null && !RemoteTranslator.isSensitive(text)) {
+                BitSet colors = new BitSet();
+                Matcher codes = CODES.matcher(text);
+                while (codes.find()) colors.set(codes.start(), codes.end());
+                int first = colors.nextClearBit(0);
+                if (colors.nextSetBit(first) >= 0) return fragments(text, colors, localFallback);
+            }
+            return raw;
         } catch (RuntimeException ignored) {
             return raw;
         }
@@ -181,14 +201,41 @@ public final class LoreLayout {
     // A normal inline colour alone does not break a sentence/template into separate requests.
     private static BitSet protectedSpans(String text) {
         Matcher token = TOKEN.matcher(text);
+        boolean trailing = (text.indexOf('§') >= 0 || text.indexOf('&') >= 0) && END_CODES.matcher(text).find();
         while (token.find()) {
-            if (token.start(1) >= 0 || (token.start(2) >= 0 && token.end() - token.start() == 2)) continue;
+            if (token.start(1) >= 0 || (!trailing && token.start(2) >= 0 && token.end() - token.start() == 2)) continue;
             BitSet locked = new BitSet(text.length());
             token.reset();
             while (token.find()) if (token.start(1) < 0) locked.set(token.start(), token.end());
+            if (text.indexOf('§') >= 0 || text.indexOf('&') >= 0) protectAcrossColors(text, locked);
             return locked;
         }
         return null;
+    }
+
+    /** A colour can split a unit, a placeholder or even an account name. Match the displayed
+     * text as well as the wire representation and project spans back without editing any codes. */
+    private static void protectAcrossColors(String text, BitSet locked) {
+        Matcher codes = CODES.matcher(text);
+        if (!codes.find()) return;
+        int[] offset = new int[text.length()];
+        StringBuilder plain = new StringBuilder(text.length());
+        int start = 0;
+        do {
+            while (start < codes.start()) {
+                offset[plain.length()] = start;
+                plain.append(text.charAt(start++));
+            }
+            start = codes.end();
+        } while (codes.find());
+        while (start < text.length()) {
+            offset[plain.length()] = start;
+            plain.append(text.charAt(start++));
+        }
+        Matcher match = TOKEN.matcher(plain);
+        while (match.find()) {
+            if (match.start(1) < 0) locked.set(offset[match.start()], offset[match.end() - 1] + 1);
+        }
     }
 
     /**
@@ -241,11 +288,22 @@ public final class LoreLayout {
         boolean invalid = line.any(part -> {
             if (!valid(part)) return true;
             Matcher matcher = TOKEN.matcher(part);
-            while (matcher.find()) if (matcher.start(1) < 0) tokens.append(matcher.group()).append('\0');
+            int start = 0;
+            while (matcher.find()) {
+                if (matcher.start(1) >= 0) continue;
+                tokens.append(ink(part, start, matcher.start())).append(matcher.group()).append('\0');
+                start = matcher.end();
+            }
+            tokens.append(ink(part, start, part.length()));
             tokens.append('\n');
             return false;
         });
         return invalid ? null : tokens.toString();
+    }
+
+    private static char ink(String text, int from, int to) {
+        for (int i = from; i < to; i++) if (!Character.isWhitespace(text.charAt(i))) return '+';
+        return '-';
     }
 
     // A lowercase continuation alone is weak evidence: require a sentence opening, a grammatical

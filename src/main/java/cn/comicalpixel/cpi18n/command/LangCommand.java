@@ -4,8 +4,11 @@ import cn.comicalpixel.cpi18n.Cpi18n;
 import cn.comicalpixel.cpi18n.lang.LanguageManager;
 import cn.comicalpixel.cpi18n.lang.LocaleDefinition;
 import cn.comicalpixel.cpi18n.storage.Storage;
+import net.bai.cpi18n.FeatureManager;
 import net.bai.cpi18n.command.CommandMessages;
 import net.bai.cpi18n.command.FeatureCommandRouter;
+import net.bai.cpi18n.listener.ClientLanguageListener;
+import net.bai.cpi18n.nms.NmsAccess;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
@@ -108,7 +111,11 @@ public final class LangCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length != 1) {
-            messages.send(player, "help.entries.select");
+            messages.send(player, "reset".equalsIgnoreCase(args[0]) ? "help.entries.reset" : "help.entries.select");
+            return true;
+        }
+        if ("reset".equalsIgnoreCase(args[0])) {
+            reset(player);
             return true;
         }
         String code = LanguageManager.normalize(args[0]);
@@ -123,6 +130,30 @@ public final class LangCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private void reset(Player player) {
+        UUID id = player.getUniqueId();
+        LanguageManager languages = plugin.getLanguageManager();
+        languages.resetPlayerLocale(id, success -> {
+            if (!plugin.isEnabled() || !player.isOnline() || plugin.getServer().getPlayer(id) != player) return;
+            FeatureManager features = plugin.getFeatureManager();
+            String locked = features == null ? null : features.getLockedLanguage(id);
+            if (locked != null) {
+                messages.send(player, "locked", "locale", locked);
+                return;
+            }
+            if (!success) {
+                messages.send(player, "reset-failed");
+                return;
+            }
+            String client = NmsAccess.clientLanguage(player);
+            languages.applyClientLocale(id, languages.hasLocale(client) ? client : FeatureManager.mapClientLanguage(client));
+            if (plugin.getPacketTranslator() != null) plugin.getPacketTranslator().refreshPlayer(player);
+            messages.send(player, "reset");
+            // A manual preference may have suppressed the original join probes on older servers.
+            if (client == null) new ClientLanguageListener(plugin).probeAfterJoin(player);
+        });
+    }
+
     private boolean reload(CommandSender sender, String[] args) {
         if (!sender.hasPermission("cpi18n.reload")) {
             messages.send(sender, "permission-required", "permission", "cpi18n.reload");
@@ -132,10 +163,14 @@ public final class LangCommand implements CommandExecutor, TabCompleter {
             messages.send(sender, "help.entries.reload");
             return true;
         }
-        boolean success = plugin.reload();
-        String key = success ? "reloaded" : "reload-failed";
-        if (success && plugin.getTranslationService().hasCacheWarning()) key = "reload-cache-warning";
-        messages.send(sender, key);
+        // Both command executors share the plugin's reload guard; a busy reload replies false.
+        plugin.reloadAsync(success -> {
+            if (!plugin.isEnabled() || sender instanceof Player
+                    && plugin.getServer().getPlayer(((Player) sender).getUniqueId()) != sender) return;
+            String key = success ? "reloaded" : "reload-failed";
+            if (success && plugin.getTranslationService().hasCacheWarning()) key = "reload-cache-warning";
+            messages.send(sender, key);
+        });
         return true;
     }
 
@@ -174,7 +209,8 @@ public final class LangCommand implements CommandExecutor, TabCompleter {
                         || sender instanceof Player && Bukkit.getPlayer(((Player) sender).getUniqueId()) != sender) return;
                 sendPlayerHeader(sender, name, id);
                 if (source != plugin.getStorage() || error != null) {
-                    if (error != null) plugin.getLogger().warning("查询离线玩家语言失败 (" + id + "): " + error);
+                    if (error != null) plugin.getLogger().warning("查询离线玩家语言失败 (" + id + "): "
+                            + (error.getCause() == null ? error : error.getCause()).getClass().getSimpleName());
                     messages.send(sender, error != null ? "info.read-failed" : "info.storage-changed");
                     return;
                 }
@@ -239,6 +275,7 @@ public final class LangCommand implements CommandExecutor, TabCompleter {
         if (sender instanceof Player && sender.hasPermission("cpi18n.use")) {
             entries.add(new HelpEntry("open", "/lang"));
             entries.add(new HelpEntry("select", "/lang "));
+            entries.add(new HelpEntry("reset", "/lang reset"));
         }
         entries.add(new HelpEntry("help", "/cpi18n help "));
         entries.add(new HelpEntry("version", "/cpi18n version"));
@@ -250,6 +287,8 @@ public final class LangCommand implements CommandExecutor, TabCompleter {
         if (sender.hasPermission("cpi18n.set")) entries.add(new HelpEntry("set", "/cpi18n set "));
         if (sender.hasPermission("cpi18n.languages")) entries.add(new HelpEntry("languages", "/cpi18n languages"));
         if (sender.hasPermission("cpi18n.dependency")) entries.add(new HelpEntry("dependency", "/cpi18n dependency"));
+        if (sender.hasPermission("cpi18n.doctor")) entries.add(new HelpEntry("doctor", "/cpi18n doctor"));
+        if (sender.hasPermission("cpi18n.benchmark")) entries.add(new HelpEntry("benchmark", "/cpi18n benchmark "));
         if (sender.hasPermission("cpi18n.validate")) entries.add(new HelpEntry("validate", "/cpi18n validate"));
         if (sender.hasPermission("cpi18n.debug")) entries.add(new HelpEntry("debug", "/cpi18n debug"));
         if (sender.hasPermission("cpi18n.test")) entries.add(new HelpEntry("test", "/cpi18n test "));
@@ -279,6 +318,9 @@ public final class LangCommand implements CommandExecutor, TabCompleter {
         }
         if (sender.hasPermission("cpi18n.terms")) {
             entries.add(new HelpEntry("terms", "/cpi18n terms "));
+            if (sender.hasPermission("cpi18n.terms.export")) {
+                entries.add(new HelpEntry("terms-export", "/cpi18n terms export"));
+            }
             if (sender.hasPermission("cpi18n.terms.edit")) {
                 entries.add(new HelpEntry("terms-add", "/cpi18n terms add "));
                 entries.add(new HelpEntry("terms-remove", "/cpi18n terms remove "));
@@ -355,8 +397,13 @@ public final class LangCommand implements CommandExecutor, TabCompleter {
             List<String> suggestions = new ArrayList<String>();
             if (sender.hasPermission("cpi18n.reload")) suggestions.add("reload");
             if (!(sender instanceof Player) || !sender.hasPermission("cpi18n.use")) return filter(suggestions, args[0]);
+            if (plugin.getFeatureManager() != null
+                    && plugin.getFeatureManager().isLanguageLocked(((Player) sender).getUniqueId())) {
+                return filter(suggestions, args[0]);
+            }
+            suggestions.add("reset");
             for (LocaleDefinition definition : plugin.getLanguageManager().getLocales()) {
-                suggestions.add(definition.getCode());
+                if (!"reset".equals(definition.getCode())) suggestions.add(definition.getCode());
             }
             return filter(suggestions, args[0]);
         }
@@ -364,7 +411,7 @@ public final class LangCommand implements CommandExecutor, TabCompleter {
             List<String> suggestions = new ArrayList<>(Arrays.asList("help", "version"));
             if (sender instanceof Player && sender.hasPermission("cpi18n.admin")) suggestions.add("admin");
             for (String sub : Arrays.asList("info", "set", "reload", "languages", "dependency", "cache", "validate", "lock", "terms", "protect",
-                    "debug", "test", "trace", "stats", "missing")) {
+                    "debug", "test", "trace", "stats", "doctor", "benchmark", "missing")) {
                 if (sender.hasPermission("cpi18n." + sub)) suggestions.add(sub);
             }
             return filter(suggestions, args[0]);

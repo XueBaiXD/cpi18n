@@ -1,8 +1,14 @@
 package net.bai.cpi18n.translate;
 
+import org.bukkit.configuration.ConfigurationSection;
+
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /** Shared by all packet categories. No sleeping, no retry threads, and no network calls while locked. */
@@ -21,6 +27,44 @@ public final class RemotePolicy {
     }
 
     public RemotePolicy(int perMinute) { starts = new long[Math.max(1, Math.min(3000, perMinute))]; }
+
+    /** Mirror PacketEventsTranslator's groups, including the distinction between missing and []. */
+    public static Set<String> enabledScenes(ConfigurationSection config) {
+        Set<String> scenes = new HashSet<>();
+        if (!config.getBoolean("packets.enabled", true)) return scenes;
+        String path = "translation.remote.apply-to";
+        Set<String> types = new HashSet<>();
+        for (String type : config.isList(path) ? config.getStringList(path)
+                : Arrays.asList("chat", "title", "window", "items")) {
+            types.add(type.trim().toLowerCase(Locale.ROOT));
+        }
+        if (types.contains("chat") && config.getBoolean("packets.chat.enabled", true)) {
+            scenes.add("chat");
+            if (config.getBoolean("packets.chat.actionbar", true)) scenes.add("actionbar");
+        }
+        if (types.contains("title")) {
+            if (config.getBoolean("packets.title", true)) scenes.add("title");
+            if (config.getBoolean("packets.subtitle", true)) scenes.add("subtitle");
+        }
+        if ((types.contains("window") || types.contains("gui")) && config.getBoolean("packets.open-window", true)) {
+            scenes.add("window");
+        }
+        if ((types.contains("items") || types.contains("item") || types.contains("inventory"))
+                && (config.getBoolean("packets.items.window", true) || config.getBoolean("packets.items.set-slot", true)
+                || config.getBoolean("packets.items.equipment", true))) {
+            scenes.addAll(Arrays.asList("inventory", "item-name", "item-lore"));
+        }
+        if ((types.contains("entity-name") || types.contains("entity") || types.contains("holo")
+                || types.contains("hologram") || types.contains("nameplate"))
+                && config.getBoolean("packets.entity-name", true)) scenes.add("entity");
+        if (types.contains("scoreboard") && (config.getBoolean("packets.scoreboard.objective", true)
+                || config.getBoolean("packets.scoreboard.score", true)
+                || config.getBoolean("packets.scoreboard.team", true))) scenes.add("scoreboard");
+        for (String scene : Arrays.asList("tab", "bossbar")) {
+            if (types.contains(scene) && config.getBoolean("packets." + scene, true)) scenes.add(scene);
+        }
+        return scenes;
+    }
 
     public synchronized long cooldown() {
         long left = disabledUntil - System.nanoTime();

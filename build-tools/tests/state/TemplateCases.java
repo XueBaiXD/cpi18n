@@ -1,6 +1,7 @@
 package net.bai.cpi18n;
 
 import cn.comicalpixel.cpi18n.translate.DictionaryTranslator;
+import java.io.File;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -72,7 +73,28 @@ public final class TemplateCases {
         expect(game, "fr_fr", null, "You earned {#0} coins");
         custom();
         protection();
+        actions(new File(args[1], "dictionary"));
         System.out.println("PASS configured game templates / inflections / colours / protected slots");
+    }
+
+    private static void actions(File dictionary) throws Exception {
+        DictionaryTranslator local = new DictionaryTranslator(new File(dictionary, "terms.yml"), new File(dictionary, "zh_tw.yml"));
+        for (String[] row : new String[][]{
+                {"Mine", "矿区"}, {"Prestige", "威望"}, {"Sell All", "全部出售"},
+                {"Click to Mine", "点击挖矿"}, {"Click to Prestige!", "点击转生!"},
+                {"Click to Sell All", "点击全部出售"}, {"Sell All Items", "出售全部物品"},
+                {"Mine 1,500 blocks", "挖掘1,500个方块"}, {"Mine %amount% blocks", "挖掘%amount%个方块"},
+                {"§bMine §e{count}§7 blocks!", "§b挖掘§e{count}§7个方块!"},
+                {"Mine ${amount} blocks", "挖掘${amount}个方块"},
+                {"Mine %1$s blocks", "挖掘%1$s个方块"},
+                {"Click /party invite Mine", "点击 /party invite Mine"},
+                {"Team: Sell All", "队伍: Sell All"}, {"Guild: Prestige", "公会: Prestige"}
+        }) {
+            String actual = local.translate(row[0], "en_us", "zh_cn");
+            if (!row[1].equals(actual)) throw new AssertionError(row[0] + " -> " + actual);
+        }
+        String tw = local.translate("Mine 150 blocks", "en_us", "zh_tw");
+        if (!"挖掘150個方塊".equals(tw)) throw new AssertionError(tw);
     }
 
     // Exercise the same name guard through the public local dictionary, without constructing a service.
@@ -84,7 +106,16 @@ public final class TemplateCases {
         terms.set("payment received.zh_cn", "已收款");
         terms.set("diamond._custom", true);
         terms.set("diamond.zh_cn", "宝石");
+        terms.set("sell all._custom", true);
+        terms.set("sell all.en", "Sell All");
+        terms.set("sell all.zh_cn", "一键出售");
+        terms.set("rank._custom", true);
+        terms.set("rank.zh_cn", "矿阶");
+        terms.set("rank.en", "Rank");
         DictionaryTranslator local = new DictionaryTranslator(terms, null);
+        if (!"Rank Sell All".equals(local.translate("矿阶一键出售", "zh_cn", "en_us"))) {
+            throw new AssertionError("adjacent reverse aliases");
+        }
         for (String[] row : new String[][] {
                 {"Blocks Mined", "已挖掘方块数"}, {"Payment Received", "已收款"}, {"Diamond", "宝石"},
                 {"§eDia§6mond§r has reached Prestige 5!", "§eDia§6mond§r has reached Prestige 5!"},

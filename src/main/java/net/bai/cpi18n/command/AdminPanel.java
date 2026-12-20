@@ -42,6 +42,7 @@ final class AdminPanel implements Listener {
         VALIDATE(Material.EMERALD, "terms validate"),
         LANGUAGES(Material.NAME_TAG, "languages"),
         DEPENDENCY(Material.JUKEBOX, "dependency"),
+        DOCTOR(Material.BLAZE_ROD, "doctor"),
         CACHE(Material.CHEST, "cache"),
         PROTECT(Material.IRON_CHESTPLATE, "protect list"),
         DEBUG(Material.TORCH, "debug");
@@ -122,8 +123,14 @@ final class AdminPanel implements Listener {
             Action action = page.at(FIRST + i);
             if (action == null) continue;
             String key = action.command.replace(' ', '-');
-            top.setItem(FIRST + i, button(player, action.icon, key,
-                    messages.text(player, "admin.hint", "command", "/cpi18n " + action.command)));
+            List<String> lore = new ArrayList<>();
+            if (action == Action.STATS) {
+                TranslationService service = plugin.getTranslationService();
+                if (service == null) lore.add(messages.text(player, "service-unavailable"));
+                else lore.addAll(messages.sceneLines(player, service.sceneStats()));
+            }
+            lore.add(messages.text(player, "admin.hint", "command", "/cpi18n " + action.command));
+            top.setItem(FIRST + i, button(player, action.icon, key, lore.toArray(new String[0])));
         }
         if (allowed.isEmpty()) top.setItem(13, button(player, Material.PAPER, "empty"));
         if (page.index > 0) top.setItem(PREVIOUS, button(player, Material.ARROW, "previous"));

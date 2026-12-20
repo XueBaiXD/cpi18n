@@ -5,6 +5,7 @@ import cn.comicalpixel.cpi18n.lang.LanguageManager;
 import cn.comicalpixel.cpi18n.translate.RemoteTranslator;
 import cn.comicalpixel.cpi18n.translate.TranslationService;
 import net.bai.cpi18n.FeatureManager;
+import net.bai.cpi18n.nms.NmsAccess;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -28,6 +29,7 @@ public final class FeatureCommandRouter {
     private final TermCommand terms;
     private final MissingCommand missing;
     private final AdminPanel admin;
+    private final LocalBenchmark benchmark;
 
     public FeatureCommandRouter(Cpi18n plugin) {
         this.plugin = plugin;
@@ -36,6 +38,7 @@ public final class FeatureCommandRouter {
         this.terms = new TermCommand(plugin, messages);
         this.missing = new MissingCommand(plugin, messages, terms);
         this.admin = new AdminPanel(plugin, messages, this::handle);
+        this.benchmark = new LocalBenchmark(plugin, messages);
     }
 
     public boolean handle(CommandSender sender, String[] args) {
@@ -43,6 +46,7 @@ public final class FeatureCommandRouter {
         String sub = args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "admin": return admin.handle(sender, args);
+            case "benchmark": return benchmark.handle(sender, args);
             case "terms": return terms.handle(sender, args);
             case "missing": return missing.handle(sender, args);
             case "cache": return cache(sender, args);
@@ -54,6 +58,7 @@ public final class FeatureCommandRouter {
                 return localText(sender, args, sub);
             case "languages":
             case "dependency":
+            case "doctor":
             case "debug":
             case "validate":
             case "stats":
@@ -64,6 +69,7 @@ public final class FeatureCommandRouter {
                 }
                 if ("languages".equals(sub)) return languages(sender);
                 if ("dependency".equals(sub)) return dependency(sender);
+                if ("doctor".equals(sub)) return doctor(sender);
                 if ("debug".equals(sub)) return debug(sender);
                 if ("stats".equals(sub)) return stats(sender);
                 new ConfigValidator(plugin, messages, sender).validate();
@@ -100,9 +106,12 @@ public final class FeatureCommandRouter {
     }
 
     private boolean dependency(CommandSender sender) {
-        FeatureManager.CompatibilityStatus status = features.checkStartupCompatibility();
-        messages.send(sender, "dependency.summary", "java", status.getJavaVersion(),
-                "compatible", messages.text(sender, status.isCompatible() ? "status.yes" : "status.no"));
+        // The startup check creates a missing data directory. Do not do that in an inspection.
+        FeatureManager.CompatibilityStatus status = plugin.getDataFolder().isDirectory()
+                ? features.checkStartupCompatibility() : null;
+        String java = status == null ? System.getProperty("java.specification.version", "unknown") : status.getJavaVersion();
+        messages.send(sender, "dependency.summary", "java", java,
+                "compatible", messages.text(sender, status != null && status.isCompatible() ? "status.yes" : "status.no"));
         messages.send(sender, "dependency.hooks", "packets", enabled(sender, plugin.getPacketTranslator() != null),
                 "papi", messages.text(sender, plugin.isPlaceholderRegistered() ? "dependency.registered" : "dependency.unregistered"));
         for (FeatureManager.DependencyStatus dependency : features.getDependencyStatuses()) {
@@ -110,6 +119,45 @@ public final class FeatureCommandRouter {
             messages.send(sender, "dependency.plugin", "name", dependency.getName(),
                     "version", version == null ? messages.text(sender, "dependency.not-installed") : version,
                     "status", messages.text(sender, dependency.isEnabled() ? "dependency.running" : "dependency.stopped"));
+        }
+        return true;
+    }
+
+    private boolean doctor(CommandSender sender) {
+        messages.send(sender, "doctor.title");
+        dependency(sender);
+        // Probe an existing player only. A console with no online players cannot infer NMS support.
+        Player probe = sender instanceof Player ? (Player) sender : null;
+        if (probe == null) {
+            for (Player online : plugin.getServer().getOnlinePlayers()) {
+                probe = online;
+                break;
+            }
+        }
+        if (probe == null) {
+            messages.send(sender, "doctor.no-player");
+        } else {
+            messages.send(sender, "doctor.nms",
+                    "handle", messages.text(sender, NmsAccess.getHandle(probe) != null ? "status.yes" : "status.no"),
+                    "locale", messages.text(sender, NmsAccess.clientLanguage(probe) != null ? "status.yes" : "status.no"));
+        }
+        new ConfigValidator(plugin, messages, sender).validate();
+        TranslationService service = plugin.getTranslationService();
+        if (service == null) {
+            messages.send(sender, "service-unavailable");
+            return true;
+        }
+        messages.send(sender, "doctor.translation", "enabled", enabled(sender, plugin.getConfig().getBoolean("translation.enabled", true)),
+                "remote", enabled(sender, service.hasRemote()));
+        String locale = plugin.getLanguageManager().getDefaultLocale();
+        try {
+            Map<String, String> sample = service.preview(locale.startsWith("en") ? "商店" : "Shop", locale, "window");
+            // Show only classifications, never a translated custom term, endpoint, player name or raw error.
+            messages.sendLocal(sender, "doctor.sample", "locale", locale,
+                    "source", messages.text(sender, "preview.source." + sample.get("source")),
+                    "reason", messages.text(sender, "preview.reason." + sample.get("reason")));
+        } catch (RuntimeException failure) {
+            messages.send(sender, "doctor.failed");
         }
         return true;
     }
@@ -147,17 +195,17 @@ public final class FeatureCommandRouter {
         String context = "";
         List<String> input = new ArrayList<>();
         for (int i = remove ? 2 : 1; i < args.length; i++) {
-            String token = args[i];
+            String argument = args[i];
             // Ordinary words like "chat" or "title" and all cache keys remain literal text.
-            if (!remove && (token.regionMatches(true, 0, CONTEXT_FLAG, 0, CONTEXT_FLAG.length())
-                    || "--context".equalsIgnoreCase(token))) {
-                String value = token.substring(token.indexOf('=') + 1).toLowerCase(Locale.ROOT).replace('_', '-');
+            if (!remove && (argument.regionMatches(true, 0, CONTEXT_FLAG, 0, CONTEXT_FLAG.length())
+                    || "--context".equalsIgnoreCase(argument))) {
+                String value = argument.substring(argument.indexOf('=') + 1).toLowerCase(Locale.ROOT).replace('_', '-');
                 if (!context.isEmpty() || !CONTEXTS.contains(value)) {
                     messages.send(sender, "preview.invalid-context", "contexts", String.join(", ", CONTEXTS));
                     return true;
                 }
                 context = value;
-            } else input.add(token);
+            } else input.add(argument);
         }
         if (input.size() < 2) {
             messages.send(sender, "help.entries." + action);
@@ -219,6 +267,7 @@ public final class FeatureCommandRouter {
         // Keep the extra counters visible when a server overrides the original stats message.
         messages.sendLocal(sender, "stats-extra", values);
         messages.sendLocal(sender, "stats-timing", values);
+        for (String line : messages.sceneLines(sender, service.sceneStats())) messages.sendFormatted(sender, line);
         return true;
     }
 

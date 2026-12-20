@@ -16,13 +16,21 @@ import cn.comicalpixel.cpi18n.translate.TranslationService;
 import cn.comicalpixel.cpi18n.translate.PlayerNames;
 import cn.comicalpixel.cpi18n.translate.Translator;
 import net.bai.cpi18n.FeatureManager;
+import net.bai.cpi18n.ReloadSettings;
+import net.bai.cpi18n.command.ConfigValidator;
+import net.bai.cpi18n.storage.DeferredStorage;
+import net.bai.cpi18n.storage.FileStorage;
 import net.bai.cpi18n.translate.UiSamples;
+import net.bai.cpi18n.translate.PrewarmBatch;
+import net.bai.cpi18n.translate.RemotePolicy;
+import org.bukkit.scheduler.BukkitTask;
 import net.bai.cpi18n.gui.LanguagePaginationGui;
 import net.bai.cpi18n.listener.ClientLanguageListener;
 import net.bai.cpi18n.papi.PlaceholderHook;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -35,7 +43,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.logging.Level;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 public class Cpi18n extends JavaPlugin {
 
@@ -43,9 +53,30 @@ public class Cpi18n extends JavaPlugin {
     public PlayerNames getPlayerNames() { return playerNames; }
 
     private int viewRefresh;
+    private BukkitTask warming;
     private LanguageManager languageManager;
-    private TranslationService translationService;
-    private Storage storage;
+    private volatile TranslationService translationService;
+    private volatile Storage storage;
+    private volatile FileConfiguration activeConfig;
+    // A candidate is visible only to its builders, not to network callbacks or async logins.
+    private final ThreadLocal<FileConfiguration> buildingConfig = new ThreadLocal<>();
+    private final ThreadLocal<TranslationService> buildingService = new ThreadLocal<>();
+    private ExecutorService storageWorker;
+    private volatile DeferredStorage opening;
+    private volatile boolean reloading;
+
+    @Override public FileConfiguration getConfig() {
+        FileConfiguration candidate = buildingConfig.get();
+        if (candidate != null) return candidate;
+        FileConfiguration current = activeConfig;
+        return current == null ? super.getConfig() : current;
+    }
+
+    @Override public void reloadConfig() {
+        super.reloadConfig();
+        activeConfig = super.getConfig();
+    }
+
     private LanguageGui languageGui;
     private PacketTranslator packetTranslator;
     private FeatureManager featureManager;
@@ -55,6 +86,21 @@ public class Cpi18n extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        try {
+            activeConfig = ReloadSettings.read(this);
+        } catch (Exception badConfig) {
+            // Never turn an invalid offline configuration into a remote-enabled installation.
+            YamlConfiguration safe = new YamlConfiguration();
+            safe.set("translation.provider", "dictionary");
+            safe.set("storage.type", "memory");
+            activeConfig = safe;
+            getLogger().severe("config.yml 读取失败，已停用联网翻译和持久化；请修复并执行 /cpi18n reload。");
+        }
+        storageWorker = Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, "cpi18n-storage-open");
+            thread.setDaemon(true);
+            return thread;
+        });
         for (Player online : getServer().getOnlinePlayers()) playerNames.join(online.getName());
         saveBundledLanguages();
 
@@ -62,13 +108,18 @@ public class Cpi18n extends JavaPlugin {
         languageManager.load();
         featureManager = new FeatureManager(this, languageManager::hasLocale);
 
-        storage = createAndInitStorage();
+        try {
+            storage = createStorage(getConfig(), true);
+        } catch (Exception | LinkageError unavailable) {
+            getLogger().severe("存储初始化失败，暂时使用内存存储。请检查 storage 配置和目录权限。");
+            storage = new MemoryStorage();
+        }
 
         playerNames.setRecentSeconds(getConfig().getInt("translation.recent-player-seconds", 600));
         Translator translator;
         RemoteTranslator remote;
         try {
-            translator = createDictionary();
+            translator = createDictionary(featureManager.readProtectedWords());
             remote = createRemote(translator);
         } catch (Exception problem) {
             // A malformed custom dictionary must never cause a silent switch to remote-only operation.
@@ -117,6 +168,7 @@ public class Cpi18n extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        cancelWarmup();
         if (placeholderHook != null) {
             placeholderHook.close();
             placeholderHook = null;
@@ -128,7 +180,12 @@ public class Cpi18n extends JavaPlugin {
         if (translationService != null) {
             translationService.shutdown();
         }
+        DeferredStorage pending = opening;
+        opening = null;
+        if (pending != null) pending.abandon();
         if (languageManager != null) languageManager.shutdownStorage();
+        if (storageWorker != null) storageWorker.shutdown();
+        reloading = false;
     }
 
     private void saveBundledLanguages() {
@@ -164,33 +221,32 @@ public class Cpi18n extends JavaPlugin {
         command.setTabCompleter(executor);
     }
 
-    private Storage createStorage() {
-        String type = getConfig().getString("storage.type", "mysql");
-        if ("mysql".equalsIgnoreCase(type)) {
-            ConfigurationSection section = getConfig().getConfigurationSection("storage.mysql");
-            if (section == null) {
-                getLogger().warning("缺少 storage.mysql 配置，使用内存存储。");
-                return memoryStorage();
-            }
-            try {
-                return new MySqlStorage(section);
-            } catch (Exception e) {
-                getLogger().severe("MySQL 配置无效，使用内存存储: " + e.getMessage());
-            }
+    private Storage createStorage(FileConfiguration config, boolean startup) throws Exception {
+        String type = config.getString("storage.type", "file").trim().toLowerCase(Locale.ROOT);
+        switch (type) {
+            case "memory":
+                return storage instanceof MemoryStorage ? storage : new MemoryStorage();
+            case "file":
+                FileStorage file = new FileStorage(getDataFolder());
+                file.init();
+                return file;
+            case "mysql":
+                ConfigurationSection mysql = config.getConfigurationSection("storage.mysql");
+                if (mysql == null) throw new IllegalArgumentException("storage.mysql");
+                return new DeferredStorage(new MySqlStorage(mysql), startup ? new MemoryStorage() : null, storageWorker,
+                        error -> getLogger().severe("MySQL 初始化失败（" + error.getClass().getSimpleName() + "），"
+                                + (startup ? "暂用内存存储。" : "已保留原有存储。")));
+            default:
+                throw new IllegalArgumentException("storage.type");
         }
-        return memoryStorage();
     }
 
-    private Storage memoryStorage() {
-        return storage instanceof MemoryStorage ? storage : new MemoryStorage();
-    }
-
-    private DictionaryTranslator createDictionary() throws Exception {
+    private DictionaryTranslator createDictionary(java.util.Set<String> extraProtected) throws Exception {
         if (!getConfig().getBoolean("translation.enabled", true)) return null;
         YamlConfiguration terms = loadDictionary("file", "dictionary/terms.yml");
         YamlConfiguration conversions = loadDictionary("zh-tw-map", "dictionary/zh_tw.yml");
         List<String> protectedWords = new java.util.ArrayList<>(getConfig().getStringList("translation.protected-words"));
-        protectedWords.addAll(featureManager.readProtectedWords());
+        protectedWords.addAll(extraProtected);
         DictionaryTranslator translator = new DictionaryTranslator(terms, conversions, protectedWords);
         if (translator.size() == 0) throw new IllegalArgumentException("词典为空或没有有效词条");
         getLogger().info("离线词典已加载: " + translator.size() + " 条");
@@ -236,7 +292,7 @@ public class Cpi18n extends JavaPlugin {
         String apiBase = getConfig().getString("translation.remote.api-base",
                 "https://index-translate.bilibili.com/v1");
         String model = getConfig().getString("translation.remote.model", "Index-Translate-35B-A3B");
-        String apiKey = getConfig().getString("translation.remote.api-key", "");
+        String providerCredential = getConfig().getString("translation.remote.api-key", "");
         int timeout = getConfig().getInt("translation.remote.timeout-ms", 8000);
         int maxTokens = getConfig().getInt("translation.remote.max-tokens", 512);
         DictionaryTranslator converter = dictionary instanceof DictionaryTranslator
@@ -245,7 +301,7 @@ public class Cpi18n extends JavaPlugin {
             getLogger().warning("离线词典不可用，远程翻译的繁体转换将不起作用。");
         }
         RemoteTranslator remote = new RemoteTranslator(
-                apiBase, model, apiKey, timeout, maxTokens, converter);
+                apiBase, model, providerCredential, timeout, maxTokens, converter);
         getLogger().info("远程翻译已启用"
                 + " | 模型: " + remote.getModel()
                 + " | 超时 " + remote.getTimeoutMillis() + "ms（后台请求，聊天按等待预算发送一次）");
@@ -336,131 +392,215 @@ public class Cpi18n extends JavaPlugin {
         return "关闭";
     }
 
-    /**
-     * 重载 config.yml、语言文件、词典与远程翻译配置（/i18n reload）。
-     * 先构建新组件，全部成功后再替换旧组件，避免重载失败把插件留在半初始化状态。
-     */
-    public boolean reload() {
+    /** Validate local settings before attempting a connection or creating a table in a new database. */
+    private FileConfiguration validatedSettings() throws Exception {
+        FileConfiguration config = ReloadSettings.read(this);
+        buildingConfig.set(config);
         try {
-            // Bukkit's reloadConfig alone can silently replace malformed YAML with defaults.
-            try (InputStreamReader config = new InputStreamReader(new FileInputStream(
-                    new File(getDataFolder(), "config.yml")), StandardCharsets.UTF_8)) {
-                new YamlConfiguration().load(config);
-            }
-            reloadConfig();
-            Translator dictionary = createDictionary();
-            RemoteTranslator remote = createRemote(dictionary);
             saveBundledLanguages();
-            languageManager.load();
-            featureManager.reloadLocks();
-            Storage newStorage = createAndInitStorage();
-            storage = newStorage;
-            languageManager.attachStorage(newStorage);
-            replaceTranslation(dictionary, remote);
-            for (Player player : getServer().getOnlinePlayers()) loadPlayerLocaleAsync(player.getUniqueId());
-            getLogger().info("配置已重载 | 默认语言: " + languageManager.getDefaultLocale()
-                    + " | 原文语言: " + languageManager.getSourceLocale()
-                    + " | 翻译源: " + describeTranslator(dictionary, remote));
-            return true;
-        } catch (Exception | LinkageError error) {
-            getLogger().log(Level.SEVERE, "配置重载失败", error);
-            return false;
+            ConfigValidator.checkReload(this);
+            return config;
+        } finally {
+            buildingConfig.remove();
         }
     }
 
-    /** Reload operator files without touching storage, language preferences or their pending reads. */
-    public boolean reloadDictionary() {
+    /** Synchronous compatibility API. Never start a JDBC connection on the Bukkit thread. */
+    public boolean reload() {
+        if (reloading) return false;
+        reloading = true;
         try {
-            Translator dictionary = createDictionary();
-            replaceTranslation(dictionary, createRemote(dictionary));
-            return true;
-        } catch (Exception | LinkageError error) {
-            getLogger().warning("词典重载失败，请检查词典与配置：" + error.getMessage());
-            return false;
+            FileConfiguration config = validatedSettings();
+            if ("mysql".equalsIgnoreCase(config.getString("storage.type", "").trim())) {
+                ConfigurationSection old = getConfig().getConfigurationSection("storage.mysql");
+                if (!(getStorage() instanceof MySqlStorage) || old == null
+                        || !old.getValues(false).equals(config.getConfigurationSection("storage.mysql").getValues(false))) {
+                    getLogger().warning("切换或重新连接 MySQL 请使用 /cpi18n reload 或 reloadAsync。");
+                    return false;
+                }
+                return install(config, storage, true);
+            }
+            return install(config, createStorage(config, false), true);
+        } catch (Exception | LinkageError problem) {
+            return reloadFailed(problem);
+        } finally {
+            reloading = false;
         }
     }
 
-    private void replaceTranslation(Translator dictionary, RemoteTranslator remote) {
-        PacketBackend.Views views = packetTranslator == null ? null : packetTranslator.snapshotViews();
-        if (translationService != null) translationService.samples().save();
-        TranslationService next = new TranslationService(this, dictionary, remote, languageManager.getSourceLocale(),
-                getConfig().getInt("storage.cache-size", 20000),
-                getConfig().getBoolean("translation.skip-if-target-script", true), translationService == null);
-        if (packetTranslator != null) {
-            packetTranslator.shutdown();
-            packetTranslator = null;
+    /** Called by /cpi18n reload. A storage failure is not a successful fallback to memory. */
+    public void reloadAsync(Consumer<Boolean> done) {
+        if (reloading) {
+            done.accept(false);
+            return;
         }
-        if (translationService != null) {
-            translationService.transferCacheTo(next);
-            translationService.shutdown();
+        reloading = true;
+        FileConfiguration config;
+        Storage candidate;
+        try {
+            config = validatedSettings();
+            candidate = createStorage(config, false);
+        } catch (Exception | LinkageError problem) {
+            reloading = false;
+            done.accept(reloadFailed(problem));
+            return;
         }
-        playerNames.setRecentSeconds(getConfig().getInt("translation.recent-player-seconds", 600));
-        translationService = next;
-        languageManager.attachTranslationService(next);
-        packetTranslator = registerPacketTranslator(views);
+        if (!(candidate instanceof DeferredStorage)) {
+            finishReload(config, candidate, done);
+            return;
+        }
+        DeferredStorage pending = (DeferredStorage) candidate;
+        opening = pending;
+        pending.whenReady(ok -> {
+            if (opening != pending) return;
+            // onDisable owns the pending backend until this callback claims it.
+            try {
+                getServer().getScheduler().runTask(this, () -> {
+                    if (opening != pending) return;
+                    opening = null;
+                    if (ok) finishReload(config, pending, done);
+                    else {
+                        reloading = false;
+                        done.accept(false);
+                    }
+                });
+            } catch (RuntimeException stopped) {
+                if (opening == pending) {
+                    opening = null;
+                    pending.abandon();
+                    reloading = false;
+                    reloadFailed(stopped);
+                }
+            }
+        });
+    }
+
+    private void finishReload(FileConfiguration config, Storage candidate, Consumer<Boolean> done) {
+        boolean success;
+        try {
+            success = install(config, candidate, true);
+        } finally {
+            reloading = false;
+        }
+        done.accept(success);
+    }
+
+    public boolean reloadDictionary() {
+        if (reloading) return false;
+        return install(getConfig(), storage, false);
+    }
+
+    /** Only permit a known-safe field name in diagnostics, never log YAML fragments or JDBC URLs. */
+    private boolean reloadFailed(Throwable problem) {
+        String detail = problem.getMessage();
+        if (detail == null || !detail.matches("validate[.][a-z-]+( [a-z0-9._-]+)?|(?:storage|translation|packets|gui|messages)(?:[.][a-z0-9_-]+)*|PacketEvents")) detail = problem.getClass().getSimpleName();
+        getLogger().warning("重载失败，保留当前配置（" + detail + "）。请检查配置和词典文件。");
+        return false;
+    }
+
+    private boolean install(FileConfiguration candidate, Storage backend, boolean full) {
+        PacketTranslator oldPackets = packetTranslator;
+        TranslationService old = translationService;
+        PacketTranslator packets = null;
+        TranslationService next = null;
+        boolean committed = false;
+        buildingConfig.set(candidate);
+        try {
+            if (!full && !featureManager.validModules()) {
+                throw new IllegalArgumentException("translation.dictionary.modules");
+            }
+            Runnable publishPacks = full ? languageManager.stagePacks() : null;
+            FeatureManager.SafetyLists lists = featureManager.stageSafetyLists(full);
+            Translator dictionary = createDictionary(lists.protectedWords);
+            RemoteTranslator remote = createRemote(dictionary);
+            String source = full ? LanguageManager.normalize(candidate.getString("source-locale", "en_us"))
+                    : languageManager.getSourceLocale();
+            old.samples().save();
+            next = new TranslationService(this, dictionary, remote, source,
+                    candidate.getInt("storage.cache-size", 20000),
+                    candidate.getBoolean("translation.skip-if-target-script", true), false);
+            buildingService.set(next);
+            packets = registerPacketTranslator(oldPackets == null ? null : oldPackets.snapshotViews());
+            if (oldPackets != null && packets == null && candidate.getBoolean("packets.enabled", true)) {
+                throw new IllegalStateException("PacketEvents");
+            }
+            // Cache import is the final fallible step. Until it succeeds the old listener remains active.
+            old.transferCacheTo(next);
+            activeConfig = candidate;
+            if (publishPacks != null) publishPacks.run();
+            lists.apply();
+            playerNames.setRecentSeconds(candidate.getInt("translation.recent-player-seconds", 600));
+            languageManager.attachTranslationService(next);
+            translationService = next;
+            packetTranslator = packets;
+            committed = true;
+        } catch (Exception | LinkageError problem) {
+            return reloadFailed(problem);
+        } finally {
+            buildingService.remove();
+            buildingConfig.remove();
+            if (!committed) {
+                if (packets != null) packets.shutdown();
+                if (next != null) next.discard();
+                if (backend != storage) {
+                    if (backend instanceof DeferredStorage) ((DeferredStorage) backend).abandon();
+                    else backend.close();
+                }
+            }
+        }
+        if (oldPackets != null) oldPackets.shutdown();
+        old.discard();
+        if (full) {
+            storage = backend;
+            languageManager.attachStorage(backend);
+            for (Player player : getServer().getOnlinePlayers()) loadPlayerLocaleAsync(player.getUniqueId());
+        }
         refreshTranslatedViews();
         prewarm();
+        return true;
     }
 
-    /** Schedule only operator phrases and opt-in, sanitized UI samples. Never replay chat history. */
+    private void cancelWarmup() {
+        if (warming != null) warming.cancel();
+        warming = null;
+    }
+
+    /** Scheduled only when packets and at least one remote scene are enabled. Never replay chat. */
     private void prewarm() {
-        if (packetTranslator == null || !translationService.hasRemote() || !getConfig().getBoolean("packets.enabled", true)) return;
-        List<String> types = new java.util.ArrayList<>();
-        for (String type : getConfig().getStringList("translation.remote.apply-to")) types.add(type.trim().toLowerCase(Locale.ROOT));
-        if (types.isEmpty()) return;
+        cancelWarmup();
         TranslationService service = translationService;
+        if (packetTranslator == null || !service.hasRemote()) return;
+        java.util.Set<String> scenes = RemotePolicy.enabledScenes(getConfig());
+        int limit = getConfig().getInt("translation.remote.max-requests-per-minute", 120);
+        if (scenes.isEmpty() || limit < 4) return;
+        boolean auto = getConfig().getBoolean("translation.auto-prewarm.enabled", false)
+                && (scenes.contains("window") || scenes.contains("inventory") || scenes.contains("scoreboard"));
         List<String> phrases = getConfig().getStringList("translation.remote.prewarm");
-        List<UiSamples.Row> rows = service.samples().prewarm();
-        if (phrases.isEmpty() && rows.isEmpty()) return;
-        getServer().getScheduler().runTaskLater(this, () -> {
-            if (translationService != service) return;
-            try (TranslationService.Scope ignored = service.scope(null, "prewarm")) {
-                int budget = 64;
-                for (String phrase : phrases) {
-                    if (phrase == null || phrase.length() > 300 || phrase.trim().isEmpty()) continue;
-                    for (cn.comicalpixel.cpi18n.lang.LocaleDefinition locale : languageManager.getLocales()) {
-                        if (budget-- <= 0) return;
-                        service.warmAsync(phrase.trim(), locale.getCode(), true);
-                    }
+        if (!auto && phrases.isEmpty()) return;
+        List<String> locales = new java.util.ArrayList<>();
+        languageManager.getLocales().forEach(locale -> locales.add(locale.getCode()));
+        warming = getServer().getScheduler().runTaskLater(this, new Runnable() {
+            private PrewarmBatch<UiSamples.Row> batch;
+            private boolean first = true;
+
+            @Override public void run() {
+                if (translationService != service) return;
+                if (batch == null) {
+                    batch = new PrewarmBatch<>(first ? phrases : java.util.Collections.emptyList(), locales,
+                            auto ? service.samples().prewarm() : java.util.Collections.emptyList(), limit);
+                    first = false;
                 }
-                // Reserve most of the rolling provider budget for current viewers.
-                budget = Math.min(budget, getConfig().getInt("translation.remote.max-requests-per-minute", 120) / 4);
-                for (UiSamples.Row row : rows) {
-                    if (budget <= 0) break;
-                    if (!languageManager.hasLocale(row.locale) || !mayWarm(row.context, types)) continue;
-                    if (service.warmSample(row)) budget--;
+                try (TranslationService.Scope ignored = service.scope(null, "prewarm")) {
+                    batch.tick((text, code) -> !service.warmAsync(text, code, true).isDone(),
+                            row -> scenes.contains(row.context) && languageManager.hasLocale(row.locale)
+                                    && service.warmSample(row));
                 }
+                if (!batch.hasMore()) batch = null;
+                if (batch != null || auto) {
+                    warming = getServer().getScheduler().runTaskLater(Cpi18n.this, this, batch == null ? 6000L : 1L);
+                } else warming = null;
             }
         }, 20L);
-    }
-
-    private boolean mayWarm(String context, List<String> types) {
-        switch (context) {
-            case "window": return (types.contains("window") || types.contains("gui")) && getConfig().getBoolean("packets.open-window", true);
-            case "inventory": case "item-lore":
-                return (types.contains("items") || types.contains("item") || types.contains("inventory"))
-                        && (getConfig().getBoolean("packets.items.window", true) || getConfig().getBoolean("packets.items.set-slot", true)
-                        || getConfig().getBoolean("packets.items.equipment", true));
-            case "scoreboard": return types.contains("scoreboard") && (getConfig().getBoolean("packets.scoreboard.objective", true)
-                    || getConfig().getBoolean("packets.scoreboard.score", true) || getConfig().getBoolean("packets.scoreboard.team", true));
-            default: return false;
-        }
-    }
-
-    private Storage createAndInitStorage() {
-        Storage created = createStorage();
-        try {
-            created.init();
-        } catch (Exception e) {
-            getLogger().severe("存储初始化失败，已回退到内存存储: " + e.getMessage());
-            created = memoryStorage();
-            try {
-                created.init();
-            } catch (Exception ignored) {
-                // 内存存储不会失败
-            }
-        }
-        return created;
     }
 
     /** Coalesce repeated term edits and spread inventory/scoreboard updates across ticks. */
@@ -525,11 +665,13 @@ public class Cpi18n extends JavaPlugin {
     }
 
     public TranslationService getTranslationService() {
-        return translationService;
+        TranslationService candidate = buildingService.get();
+        return candidate == null ? translationService : candidate;
     }
 
     public Storage getStorage() {
-        return storage;
+        Storage current = storage;
+        return current instanceof DeferredStorage ? ((DeferredStorage) current).current() : current;
     }
 
     public LanguageGui getLanguageGui() {

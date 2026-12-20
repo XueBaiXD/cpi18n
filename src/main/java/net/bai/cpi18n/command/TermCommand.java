@@ -7,6 +7,7 @@ import net.bai.cpi18n.FeatureManager;
 import net.bai.cpi18n.translate.CustomTerms;
 import org.bukkit.command.CommandSender;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -21,6 +22,7 @@ final class TermCommand {
     private static final int PAGE_SIZE = 7;
     static final String VIEW = "cpi18n.terms";
     static final String EDIT = "cpi18n.terms.edit";
+    static final String EXPORT = "cpi18n.terms.export";
 
     private final Cpi18n plugin;
     private final FeatureManager features;
@@ -39,6 +41,7 @@ final class TermCommand {
             messages.send(sender, "terms.count", "count", String.valueOf(report.globalCount()));
             if (!report.issues.isEmpty()) messages.send(sender, "terms.audit.warning");
             messages.send(sender, "terms.audit.usage");
+            if (sender.hasPermission(EXPORT)) messages.send(sender, "help.entries.terms-export");
             return true;
         }
         String action = args[1].toLowerCase(Locale.ROOT);
@@ -59,6 +62,11 @@ final class TermCommand {
             case "remove":
                 if (messages.require(sender, EDIT)) remove(sender, args);
                 break;
+            case "export":
+                if (!messages.require(sender, EXPORT)) break;
+                if (args.length != 2) messages.send(sender, "help.entries.terms-export");
+                else export(sender);
+                break;
             case "reload":
                 if (!messages.require(sender, EDIT)) break;
                 if (args.length != 2) messages.send(sender, "help.entries.terms-reload");
@@ -67,9 +75,22 @@ final class TermCommand {
             default:
                 messages.send(sender, "terms.browse-usage");
                 messages.send(sender, "terms.audit.usage");
+                if (sender.hasPermission(EXPORT)) messages.send(sender, "help.entries.terms-export");
                 if (sender.hasPermission(EDIT)) messages.send(sender, "terms.edit-usage");
         }
         return true;
+    }
+
+    private void export(CommandSender sender) {
+        try {
+            TermExport result = TermExport.save(plugin.getDataFolder().toPath(), features.inspectTermLayers(false),
+                    System.currentTimeMillis());
+            if (result == null) messages.send(sender, "terms.empty");
+            else messages.sendLocal(sender, "terms.exported", "file", "exports/" + result.file,
+                    "count", String.valueOf(result.count));
+        } catch (IOException | RuntimeException failure) {
+            messages.send(sender, "terms.export-failed");
+        }
     }
 
     static final class Request {
@@ -307,14 +328,18 @@ final class TermCommand {
         return new String[] { source, target };
     }
 
+    static List<String> actions(CommandSender sender) {
+        if (!sender.hasPermission(VIEW)) return Collections.emptyList();
+        List<String> actions = new ArrayList<>(Arrays.asList("list", "find", "check", "search", "conflicts", "validate"));
+        if (sender.hasPermission(EXPORT)) actions.add("export");
+        if (sender.hasPermission(EDIT)) actions.addAll(Arrays.asList("add", "remove", "reload"));
+        return actions;
+    }
+
     List<String> complete(CommandSender sender, String[] args) {
-        if (args.length < 2 || !sender.hasPermission(VIEW)) return Collections.emptyList();
+        if (args.length == 2) return actions(sender);
+        if (args.length < 3 || !sender.hasPermission(VIEW)) return Collections.emptyList();
         boolean edit = sender.hasPermission(EDIT);
-        if (args.length == 2) {
-            List<String> actions = new ArrayList<>(Arrays.asList("list", "find", "check", "search", "conflicts", "validate"));
-            if (edit) actions.addAll(Arrays.asList("add", "remove", "reload"));
-            return actions;
-        }
         String action = args[1].toLowerCase(Locale.ROOT);
         // Never parse all dictionary files for every keystroke.
         if (args.length == 3 && ("conflicts".equals(action) || "validate".equals(action))) return Collections.singletonList("1");

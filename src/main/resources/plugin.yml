@@ -11,14 +11,14 @@ softdepend: [packetevents, PlaceholderAPI]
 commands:
   lang:
     description: 打开语言选择界面或直接设置语言
-    usage: /lang [locale]
+    usage: /lang [locale|reset|reload]
     aliases: [language]
   cpi18n:
     description: 管理 cpi18n 插件与玩家语言
-    usage: /cpi18n [help|admin|info|set|reload|version|languages|dependency|validate|debug|test|trace|stats|missing|cache|lock|terms|protect]
+    usage: /cpi18n [help|admin|info|set|reload|version|languages|dependency|doctor|validate|debug|test|trace|benchmark|stats|missing|cache|lock|terms|protect]
 permissions:
   cpi18n.use:
-    description: 允许使用 /lang 命令和语言选择界面
+    description: 允许选择语言和使用 /lang reset 清除手动选择
     default: true
   cpi18n.admin:
     description: 打开只读管理面板（各入口仍需对应的查看权限）
@@ -38,6 +38,9 @@ permissions:
   cpi18n.dependency:
     description: 查看依赖状态
     default: op
+  cpi18n.doctor:
+    description: 本地诊断依赖、NMS、配置和翻译服务，不联网
+    default: op
   cpi18n.cache:
     description: 查看翻译缓存
     default: op
@@ -53,8 +56,11 @@ permissions:
   cpi18n.trace:
     description: 在本地诊断译文来源、跳过原因和缓存状态
     default: op
+  cpi18n.benchmark:
+    description: 使用固定样本异步测量本地翻译预览耗时
+    default: op
   cpi18n.stats:
-    description: 查看翻译命中、保护、缺失、延迟和远程队列统计
+    description: 查看各场景首屏命中率、保护、缺失、延迟和远程队列统计
     default: op
   cpi18n.missing:
     description: 分页查看缺失的界面译文及高频原文
@@ -73,6 +79,9 @@ permissions:
     default: op
   cpi18n.terms.edit:
     description: 添加、移除增量术语或重载词典（另需 cpi18n.terms）
+    default: op
+  cpi18n.terms.export:
+    description: 仅导出自定义术语到插件的 exports 目录（另需 cpi18n.terms）
     default: op
   cpi18n.protect:
     description: 查看保护词

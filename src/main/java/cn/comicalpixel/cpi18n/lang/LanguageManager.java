@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -41,24 +42,40 @@ public final class LanguageManager {
     /** 命令消息统一前缀；语言包中使用 %prefix% 引用，后面无需额外添加空格。 */
     public static final String MESSAGE_PREFIX = "&3[&bcpi18n&3] &f";
     private static final Pattern PLACEHOLDER = Pattern.compile("%([a-zA-Z0-9_-]+)%");
-    private volatile String messagePrefix = MESSAGE_PREFIX;
-    private volatile Map<String, String> fallbackMessages = Collections.emptyMap();
-
     private final Cpi18n plugin;
-    // PAPI/packet callbacks may read while the main thread reloads packs; never mutate a published map.
-    private volatile Map<String, LocaleDefinition> locales = Collections.emptyMap();
-    private volatile Set<String> messageKeys = Collections.emptySet();
+    // PAPI and packet readers must see the same generation of messages, prefix and fallbacks.
+    private volatile Packs packs = new Packs(Collections.emptyMap(), "zh_cn", "en_us",
+            MESSAGE_PREFIX, Collections.emptyMap());
+
+    private static final class Packs {
+        final Map<String, LocaleDefinition> locales;
+        final Set<String> messageKeys;
+        final String defaultLocale, sourceLocale, messagePrefix;
+        final Map<String, String> fallbackMessages;
+
+        Packs(Map<String, LocaleDefinition> locales, String defaultLocale, String sourceLocale,
+              String messagePrefix, Map<String, String> fallbackMessages) {
+            this.locales = Collections.unmodifiableMap(locales);
+            this.defaultLocale = defaultLocale;
+            this.sourceLocale = sourceLocale;
+            this.messagePrefix = messagePrefix;
+            this.fallbackMessages = Collections.unmodifiableMap(fallbackMessages);
+            Set<String> keys = new HashSet<>();
+            for (LocaleDefinition definition : locales.values()) keys.addAll(definition.getMessages().keySet());
+            messageKeys = Collections.unmodifiableSet(keys);
+        }
+    }
+
     private static final class PlayerLocale {
         final String code;
         final boolean selected; // saved/manual, rather than a provisional client setting
         PlayerLocale(String code, boolean selected) { this.code = code; this.selected = selected; }
     }
     private final Map<UUID, PlayerLocale> playerLocales = new ConcurrentHashMap<>();
+    // One lock orders backend changes, submissions and session tickets, never disk/JDBC I/O.
     private final Map<UUID, Object> pendingReads = new HashMap<>();
+    private final Map<UUID, Object> pendingResets = new HashMap<>();
     private final LocaleStorageIo storageIo = new LocaleStorageIo();
-
-    private volatile String defaultLocale = "zh_cn";
-    private volatile String sourceLocale = "en_us";
 
     private Storage storage;
     private volatile TranslationService translationService;
@@ -75,32 +92,45 @@ public final class LanguageManager {
     }
 
     public void load() {
-        String configuredDefault = normalize(plugin.getConfig().getString("default-locale", "zh_cn"));
-        String configuredSource = normalize(plugin.getConfig().getString("source-locale", "en_us"));
+        preparePacks(!packs.locales.isEmpty()).run();
+    }
 
-        List<String> codes = plugin.getConfig().getStringList("languages");
+    /** Build a reload candidate without publishing any of its settings to packet/PAPI readers. */
+    public Runnable stagePacks() {
+        return preparePacks(true);
+    }
+
+    private Runnable preparePacks(boolean strict) {
+        ConfigurationSection config = plugin.getConfig();
+        String configuredDefault = normalize(config.getString("default-locale", "zh_cn"));
+        String configuredSource = normalize(config.getString("source-locale", "en_us"));
+
+        List<String> codes = config.getStringList("languages");
         if (codes.isEmpty()) {
+            if (strict && config.contains("languages")) throw new IllegalArgumentException("languages 不能为空");
             codes = Arrays.asList("en_us", "zh_cn", "zh_tw");
         }
 
         Map<String, LocaleDefinition> loaded = new LinkedHashMap<String, LocaleDefinition>();
         for (String raw : codes) {
             String code = normalize(raw);
-            if (code == null || code.isEmpty() || loaded.containsKey(code)) {
+            if (code == null || !code.matches("[a-z0-9_]{1,64}")) {
+                if (strict) throw new IllegalArgumentException("无效的语言代码: " + raw);
+                plugin.getLogger().warning("忽略无效的语言代码: " + raw);
                 continue;
             }
+            if (loaded.containsKey(code)) continue;
             LocaleDefinition definition = loadDefinition(code);
             if (definition != null) {
                 loaded.put(code, definition);
+            } else if (strict) {
+                throw new IllegalArgumentException("语言包加载失败: " + code);
             }
         }
 
-        if (loaded.isEmpty() && !locales.isEmpty()) {
-            throw new IllegalStateException("重载未找到有效语言包，保留当前语言与翻译服务。");
-        }
-        messagePrefix = plugin.getConfig().getString("messages.prefix", MESSAGE_PREFIX);
+        String messagePrefix = config.getString("messages.prefix", MESSAGE_PREFIX);
         if ("&3[cpi18n] &b".equals(messagePrefix)) messagePrefix = MESSAGE_PREFIX;
-        fallbackMessages = bundledMessages("zh_cn");
+        String defaultLocale = "zh_cn";
         if (configuredDefault != null && loaded.containsKey(configuredDefault)) {
             defaultLocale = configuredDefault;
         } else if (!loaded.isEmpty()) {
@@ -108,15 +138,13 @@ public final class LanguageManager {
             plugin.getLogger().warning("default-locale 未在 languages 中启用，已改用 " + defaultLocale);
         }
 
-        sourceLocale = configuredSource == null ? defaultLocale : configuredSource;
-        Set<String> keys = new HashSet<>();
-        for (LocaleDefinition definition : loaded.values()) keys.addAll(definition.getMessages().keySet());
-        messageKeys = Collections.unmodifiableSet(keys);
-        locales = Collections.unmodifiableMap(loaded);
-
         if (loaded.isEmpty()) {
+            if (strict) throw new IllegalArgumentException("没有可用的语言包");
             plugin.getLogger().severe("没有加载到任何语言文件，请检查 plugins/cpi18n/lang/");
         }
+        Packs candidate = new Packs(loaded, defaultLocale, configuredSource == null ? defaultLocale : configuredSource,
+                messagePrefix, bundledMessages("zh_cn"));
+        return () -> packs = candidate;
     }
 
     private LocaleDefinition loadDefinition(String code) {
@@ -152,6 +180,10 @@ public final class LanguageManager {
             return null;
         }
 
+        if (yaml.getKeys(false).isEmpty()) {
+            plugin.getLogger().warning("语言文件为空: " + file.getName());
+            return null;
+        }
         String displayName = yaml.getString("display-name", code);
         String description = readDescription(yaml.get("description"));
         Material icon = Material.matchMaterial(yaml.getString("icon", "BOOK"));
@@ -166,17 +198,20 @@ public final class LanguageManager {
     }
 
     private static boolean stockPack(String code, String text) throws java.security.NoSuchAlgorithmException {
-        String expected, previous, stock140, stock150;
+        String expected, previous, stock140, stock150, stock152;
         switch (code) {
-            case "en_us": stock150 = "29a9f346b567f9144ff013b6abc94c2c1d7706a130962d3e76d4ea259357509b";
+            case "en_us": stock152 = "6cbffaf42929bdafffb6552400296a22a72ae7a4ed815ea5faca4176f52db073";
+                stock150 = "29a9f346b567f9144ff013b6abc94c2c1d7706a130962d3e76d4ea259357509b";
                 stock140 = "a04ea8171f96d22bda793f9e345a8108191bed165bc146e27f7f0868973d673c";
                 previous = "b038f76d5219a784c6b67f8177b02e83fbce3046bbb2b052e6462ee769c797b3";
                 expected = "322835c19d9617fff11f3ec01cfe42546f8094d1b57fd1cde7239937d2aba0da"; break;
-            case "zh_cn": stock150 = "da77c44d80976900a92b0dfb0a92481a1a97d7e01ffd94fbeea2b8816b7cfe3d";
+            case "zh_cn": stock152 = "d99f3552a8294633263b4f7ea570dc4a60066531d1dc10117acc6bae2c21ab1e";
+                stock150 = "da77c44d80976900a92b0dfb0a92481a1a97d7e01ffd94fbeea2b8816b7cfe3d";
                 stock140 = "dd5f6fbab5ff96bba8b7783d9002d17fd953264150769980782a9166c6239a51";
                 previous = "10441c676acfd2ca8e3816d1cc370732c2a811f36885d9fffcd4a4d9de53e4bd";
                 expected = "0a1c579fa1c78a8a47cd12e6eafd95abc8d3fb5ccad03ad9a9f4687450c084d7"; break;
-            case "zh_tw": stock150 = "0f1bfc406eb39fea41478507793a1194e9058720e284257a099807f521491c55";
+            case "zh_tw": stock152 = "d2a9e0a34ac3728b5d969a771e374065b965dc10b6423e9b6aaa54ea51bb2c7e";
+                stock150 = "0f1bfc406eb39fea41478507793a1194e9058720e284257a099807f521491c55";
                 stock140 = "7474dca9b7d2ad4bf0f54ed687563624e2446ec44b48d3792288080fece7b12f";
                 previous = "ebc950f610dfa3192cb22fc92f856cda14b3f08ae9212263c14a444ea654e8da";
                 expected = "cd3d6e527ee9e8f00cc1b3745d1d6273be26fb8d0fafcf6ac1af3413525c5754"; break;
@@ -185,7 +220,8 @@ public final class LanguageManager {
         byte[] bytes = text.replace("\r\n", "\n").trim().getBytes(StandardCharsets.UTF_8);
         byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
         String hash = String.format(Locale.ROOT, "%064x", new java.math.BigInteger(1, digest));
-        return hash.equals(expected) || hash.equals(previous) || hash.equals(stock140) || hash.equals(stock150);
+        return hash.equals(stock152) || hash.equals(expected) || hash.equals(previous)
+                || hash.equals(stock140) || hash.equals(stock150);
     }
 
     private Map<String, String> bundledMessages(String code) {
@@ -235,11 +271,13 @@ public final class LanguageManager {
 
     public void attachStorage(Storage storage) {
         synchronized (pendingReads) {
+            if (this.storage == storage) return;
             pendingReads.clear();
+            pendingResets.clear();
             Storage old = this.storage;
             this.storage = storage;
-            if (old != null && old != storage) storageIo.retire(old).exceptionally(error -> {
-                plugin.getLogger().warning("关闭旧存储失败: " + error);
+            if (old != null) storageIo.retire(old).exceptionally(error -> {
+                plugin.getLogger().warning("关闭旧存储失败: " + storageError(error));
                 return null;
             });
         }
@@ -248,6 +286,15 @@ public final class LanguageManager {
     public void shutdownStorage() {
         attachStorage(null);
         if (!storageIo.shutdown()) plugin.getLogger().warning("等待语言存储超时；尚未完成的任务将在后台继续。");
+    }
+
+    // Driver exception messages can contain connection properties or account details.
+    private static String storageError(Throwable error) {
+        while ((error instanceof java.util.concurrent.CompletionException
+                || error instanceof java.util.concurrent.ExecutionException) && error.getCause() != null) {
+            error = error.getCause();
+        }
+        return error.getClass().getSimpleName();
     }
 
     /** An actual storage query, not a session lookup. A null result means no saved preference. */
@@ -275,12 +322,13 @@ public final class LanguageManager {
             read = readSavedLocale(id);
         }
         CompletableFuture<Void> applied = read.handle((code, error) -> {
-            if (error != null) plugin.getLogger().warning("读取玩家语言失败 (" + id + "): " + error);
+            if (error != null) plugin.getLogger().warning("读取玩家语言失败 (" + id + "): " + storageError(error));
             boolean changed = false;
             synchronized (pendingReads) {
-                if (pendingReads.remove(id, ticket) && code != null) {
+                if (pendingReads.remove(id, ticket) && error == null) {
                     String before = getPlayerLocale(id);
-                    applyLoadedLocale(id, code);
+                    if (code != null) applyLoadedLocale(id, code);
+                    else playerLocales.computeIfPresent(id, (key, choice) -> choice.selected ? null : choice);
                     changed = !before.equals(getPlayerLocale(id));
                 }
             }
@@ -302,45 +350,47 @@ public final class LanguageManager {
     }
 
     public String getDefaultLocale() {
-        return defaultLocale;
+        return packs.defaultLocale;
     }
 
     public String getSourceLocale() {
-        return sourceLocale;
+        return packs.sourceLocale;
     }
 
     public boolean hasLocale(String code) {
-        return locales.containsKey(normalize(code));
+        return packs.locales.containsKey(normalize(code));
     }
 
     public LocaleDefinition getLocale(String code) {
-        return locales.get(normalize(code));
+        return packs.locales.get(normalize(code));
     }
 
     public Collection<LocaleDefinition> getLocales() {
-        return Collections.unmodifiableCollection(locales.values());
+        return packs.locales.values();
     }
 
     public String getPlayerLocale(UUID uuid) {
+        Packs current = packs;
         FeatureManager features = plugin.getFeatureManager();
         String locked = features == null ? null : features.getLockedLanguage(uuid);
-        if (locked != null && locales.containsKey(locked)) return locked;
+        if (locked != null && current.locales.containsKey(locked)) return locked;
         PlayerLocale choice = playerLocales.get(uuid);
-        if (choice != null && locales.containsKey(choice.code)) {
+        if (choice != null && current.locales.containsKey(choice.code)) {
             return choice.code;
         }
-        return defaultLocale;
+        return current.defaultLocale;
     }
 
     /** A stored or explicitly selected locale must take precedence over client autodetection. */
     public boolean hasSelectedLocale(UUID uuid) {
         PlayerLocale choice = uuid == null ? null : playerLocales.get(uuid);
-        return choice != null && choice.selected && locales.containsKey(choice.code);
+        return choice != null && choice.selected && packs.locales.containsKey(choice.code);
     }
 
     /** A concurrent storage load or manual selection always wins over the delayed client probe. */
     public void applyClientLocale(UUID uuid, String code) {
         String normalized = normalize(code);
+        Map<String, LocaleDefinition> locales = packs.locales;
         if (uuid == null || normalized == null || !locales.containsKey(normalized)) return;
         playerLocales.compute(uuid, (id, current) ->
                 current != null && ((current.selected && locales.containsKey(current.code)) || normalized.equals(current.code))
@@ -349,7 +399,7 @@ public final class LanguageManager {
 
     public void applyLoadedLocale(UUID uuid, String code) {
         String normalized = normalize(code);
-        if (normalized != null && locales.containsKey(normalized)) {
+        if (normalized != null && packs.locales.containsKey(normalized)) {
             playerLocales.put(uuid, new PlayerLocale(normalized, true));
         }
     }
@@ -357,18 +407,20 @@ public final class LanguageManager {
     public void forget(UUID uuid) {
         synchronized (pendingReads) {
             pendingReads.remove(uuid);
+            pendingResets.remove(uuid);
             playerLocales.remove(uuid);
         }
     }
 
     public void setPlayerLocale(final UUID uuid, String code) {
         final String normalized = normalize(code);
-        if (normalized == null || !locales.containsKey(normalized)) {
+        if (normalized == null || !packs.locales.containsKey(normalized)) {
             return;
         }
         final PlayerLocale previous;
         synchronized (pendingReads) {
             pendingReads.remove(uuid);
+            pendingResets.remove(uuid);
             previous = playerLocales.put(uuid, new PlayerLocale(normalized, true));
             final Storage destination = storage;
             if (destination instanceof MemoryStorage) {
@@ -378,7 +430,7 @@ public final class LanguageManager {
                     destination.saveLocale(uuid, normalized);
                     return null;
                 }).exceptionally(error -> {
-                    plugin.getLogger().warning("保存玩家语言失败 (" + uuid + "): " + error);
+                    plugin.getLogger().warning("保存玩家语言失败 (" + uuid + "): " + storageError(error));
                     return null;
                 });
             }
@@ -395,21 +447,78 @@ public final class LanguageManager {
     }
 
     /**
+     * Main-thread request and completion. Keep the manual choice until deletion succeeds.
+     * A later selection, disconnect or storage swap invalidates the reply, not the queued delete.
+     */
+    public void resetPlayerLocale(UUID id, Consumer<Boolean> completion) {
+        FeatureManager features = plugin.getFeatureManager();
+        Object ticket = new Object();
+        CompletableFuture<Boolean> deletion;
+        boolean immediate;
+        synchronized (pendingReads) {
+            Storage destination = storage;
+            immediate = destination instanceof MemoryStorage;
+            if (destination == null || pendingResets.containsKey(id)
+                    || features != null && features.isLanguageLocked(id)) {
+                deletion = null;
+            } else {
+                pendingResets.put(id, ticket);
+                if (immediate) {
+                    ((MemoryStorage) destination).deleteLocale(id);
+                    deletion = CompletableFuture.completedFuture(true);
+                } else {
+                    deletion = storageIo.submit(id, () -> {
+                        if (features != null && features.isLanguageLocked(id)) return false;
+                        destination.deleteLocale(id);
+                        return true;
+                    });
+                }
+            }
+        }
+        if (deletion == null) {
+            completion.accept(false);
+            return;
+        }
+        deletion.whenComplete((deleted, error) -> {
+            if (error != null) plugin.getLogger().warning("重置玩家语言失败 (" + id + "): " + storageError(error));
+            Runnable finish = () -> {
+                boolean success = Boolean.TRUE.equals(deleted);
+                synchronized (pendingReads) {
+                    if (!pendingResets.remove(id, ticket)) return;
+                    if (success) {
+                        pendingReads.remove(id);
+                        playerLocales.remove(id);
+                    }
+                }
+                completion.accept(success);
+            };
+            if (immediate) finish.run();
+            else if (plugin.isEnabled()) {
+                try { plugin.getServer().getScheduler().runTask(plugin, finish); }
+                catch (org.bukkit.plugin.IllegalPluginAccessException stopping) { /* disabled during delete */ }
+            }
+        });
+    }
+
+    /**
      * 取指定语言的消息（带默认语言回退），返回值已转换颜色代码。
      */
     public String message(String locale, String key) {
-        Map<String, LocaleDefinition> snapshot = locales;
-        LocaleDefinition definition = snapshot.get(normalize(locale));
+        return message(packs, locale, key);
+    }
+
+    private static String message(Packs current, String locale, String key) {
+        LocaleDefinition definition = current.locales.get(normalize(locale));
         String value = definition == null ? null : definition.message(key);
-        LocaleDefinition fallback = snapshot.get(defaultLocale);
+        LocaleDefinition fallback = current.locales.get(current.defaultLocale);
         if (value == null && fallback != null) {
             value = fallback.message(key);
         }
-        if (value == null) value = fallbackMessages.get(key);
+        if (value == null) value = current.fallbackMessages.get(key);
         if (value == null) {
             return key;
         }
-        value = value.replace("%prefix%", messagePrefix);
+        value = value.replace("%prefix%", current.messagePrefix);
         return ChatColor.translateAlternateColorCodes('&', value);
     }
 
@@ -431,7 +540,8 @@ public final class LanguageManager {
     }
 
     public String consoleMessage(String key) {
-        return ChatColor.stripColor(message(defaultLocale, key));
+        Packs current = packs;
+        return ChatColor.stripColor(message(current, current.defaultLocale, key));
     }
 
     public void send(Player player, String key, String... placeholders) {
@@ -513,18 +623,19 @@ public final class LanguageManager {
         if (text == null || text.isEmpty()) {
             return text;
         }
+        Packs current = packs;
         String locale = normalize(targetLocale);
-        if (locale == null || !locales.containsKey(locale)) {
-            locale = defaultLocale;
+        if (locale == null || !current.locales.containsKey(locale)) {
+            locale = current.defaultLocale;
         }
         if (text.startsWith("i18n:")) {
             String key = text.substring(5);
-            if (isMessageKey(key)) {
-                return message(locale, key);
+            if (current.messageKeys.contains(key)) {
+                return message(current, locale, key);
             }
         }
-        if (isMessageKey(text)) {
-            return message(locale, text);
+        if (current.messageKeys.contains(text)) {
+            return message(current, locale, text);
         }
         if (translationService == null) {
             return text;
@@ -538,16 +649,12 @@ public final class LanguageManager {
                 : translationService.translate(text, locale, persist);
     }
 
-    private boolean isMessageKey(String key) {
-        return messageKeys.contains(key);
-    }
-
     /**
      * 用于命令提示中的可用语言列表。
      */
     public String describeLocales() {
         List<String> parts = new ArrayList<String>();
-        for (LocaleDefinition definition : locales.values()) {
+        for (LocaleDefinition definition : packs.locales.values()) {
             parts.add("§b" + definition.getCode() + " §8(§f" + definition.getDisplayName() + "§8)");
         }
         return join(parts, " §8· ");

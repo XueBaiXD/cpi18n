@@ -13,6 +13,11 @@ public interface Storage extends AutoCloseable {
 
     void saveLocale(UUID uuid, String locale) throws Exception;
 
+    /** Remove a manual choice. Deleting an absent record is a success. */
+    default void deleteLocale(UUID uuid) throws Exception {
+        throw new UnsupportedOperationException("此语言存储不支持删除偏好");
+    }
+
     @Override
     void close();
 }

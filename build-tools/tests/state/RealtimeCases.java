@@ -12,6 +12,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLStreamHandler;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -185,9 +187,10 @@ public final class RealtimeCases {
             equal("服务器: BW-01", service.translate("Server: BW-01", "zh_cn"));
             equal("minecraft:diamond_sword", service.translate("minecraft:diamond_sword", "zh_cn"));
             check(!service.prefersRemote("You earned 19 coins", "zh_cn"), "local reward went remote");
-            check(!service.prefersRemote("Password: example987654", "zh_cn"), "sensitive value went remote");
+            String sensitiveExample = "Password: <example987654>";
+            check(!service.prefersRemote(sensitiveExample, "zh_cn"), "sensitive value went remote");
             java.util.Map<String,Long> beforePreview = service.stats();
-            equal("protected", service.preview("Password: example987654", "zh_cn").get("reason"));
+            equal("protected", service.preview(sensitiveExample, "zh_cn").get("reason"));
             equal("你获得了19枚金币", service.preview("You earned 19 coins", "zh_cn").get("result"));
             equal("true", service.preview("visit the uncharted frontiers", "zh_cn").get("remote"));
             equal(beforePreview, service.stats());
@@ -353,6 +356,7 @@ public final class RealtimeCases {
             } finally { disabled.shutdown(); }
             cacheAndThrottle(plugin, dict, remote, replies, root);
             contextualRequests(plugin, config, dict, remote, replies);
+            cacheIdentity(root.toPath().resolve("identity"), resources.toPath().getParent(), replies);
             System.out.println("PASS split chat / word boundaries / Chinese spacing / disabled cache / clear during HTTP");
             System.out.println("PASS glossary / names / JSON / masked cache / async deduplication and queue rejection");
         } finally { service.shutdown(); }
@@ -386,6 +390,17 @@ public final class RealtimeCases {
             equal(lower, queue.remove());
             equal("神秘岛", svc.translate(original, locale));
             check(replies.input.contains("监狱服"), "profile not sent");
+            check(svc.removeCached(original, locale), "global prewarm removal");
+            scope.context("item-lore");
+            CompletableFuture<Void> lore = svc.warmAsync(original, locale, true, executor);
+            Runnable normal = net.bai.cpi18n.translate.TranslationQueue.task("item-name", () -> {});
+            queue.add(normal);
+            equal(normal, queue.peek());
+            scope.context("window");
+            equal(lore, svc.warmAsync(original, locale, true, executor));
+            equal(2, queue.size());
+            queue.remove().run();
+            check(lore.isDone() && normal == queue.remove(), "live priority not raised above a lower live request");
             String label = "uncharted crystal islands";
             replies.result = "水晶群岛";
             svc.translateWithPrefetch(label, locale, true, executor);
@@ -415,20 +430,39 @@ public final class RealtimeCases {
             int requests = replies.calls;
             scope.context("item-name");
             TranslationService.View view = new TranslationService.View(), other = new TranslationService.View();
+            CompletableFuture<Void> abandoned, shared;
             try (TranslationService.Scope v = svc.viewing(view)) {
-                svc.warmAsync("discover another island", locale, true, executor);
-                svc.warmAsync("discover our new islands", locale, true, executor);
+                abandoned = svc.warmAsync("discover another island", locale, true, executor);
+                shared = svc.warmAsync("discover our new islands", locale, true, executor);
             }
             try (TranslationService.Scope v = svc.viewing(other)) {
-                svc.warmAsync("discover our new islands", locale, true, executor);
+                equal(shared, svc.warmAsync("discover our new islands", locale, true, executor));
             }
             view.close();
-            queue.remove().run();
+            view.close();
+            check(abandoned.isDone() && !TranslationService.hasNewResult(abandoned) && !shared.isDone(),
+                    "closing a view did not cancel exactly its own work");
+            equal(1, queue.size());
             equal(requests, replies.calls);
             replies.result = "探索新岛屿";
             queue.remove().run();
             equal(requests + 1, replies.calls);
             equal(1L, svc.stats().get("closedViews"));
+            other.close();
+            check(TranslationService.hasNewResult(shared), "closing after completion undid a shared result");
+            try (TranslationService.Scope v = svc.viewing(view)) {
+                check(svc.warmAsync("discover another island", locale, true, executor).isDone() && queue.isEmpty(),
+                        "already closed view occupied the queue");
+            }
+            TranslationService.View inFlight = new TranslationService.View();
+            String lateText = "discover distant crystal islands";
+            try (TranslationService.Scope v = svc.viewing(inFlight)) {
+                replies.beforeReply = inFlight::close;
+                CompletableFuture<Void> late = svc.warmAsync(lateText, locale, true, executor);
+                queue.remove().run();
+                check(late.isDone() && !TranslationService.hasNewResult(late), "closed view notified after HTTP");
+            } finally { replies.beforeReply = null; }
+            check(svc.prefersRemote(lateText, locale), "closed view left an unusable result");
             CompletableFuture<Void> stale = svc.warmAsync("undiscovered island chain", locale, true, executor);
             queue.discardExpired(System.nanoTime() + java.util.concurrent.TimeUnit.MINUTES.toNanos(2));
             check(queue.isEmpty() && stale.isDone(), "expired job still occupying queue");
@@ -440,6 +474,128 @@ public final class RealtimeCases {
             svc.shutdown();
         }
         System.out.println("PASS scoped prompts/cache/eviction, ready and miss lifecycle, shared menu jobs, promotion, expiry and quota");
+    }
+
+    private static DictionaryTranslator tinyDictionary(String translation) {
+        YamlConfiguration terms = new YamlConfiguration();
+        terms.set("sapphire.en", "Sapphire");
+        terms.set("sapphire.zh_cn", translation);
+        return new DictionaryTranslator(terms, new YamlConfiguration());
+    }
+
+    private static void cacheIdentity(Path root, Path resources, LocalReplies replies) throws Exception {
+        Files.createDirectories(root);
+        Path cache = root.resolve("temp.yml");
+        YamlConfiguration config = new YamlConfiguration();
+        String api = "fixture://guest:hiddenpass@local/secretRoute?access=hiddenQuery";
+        String secret = "privateFixtureKey", model = "fixtureModel";
+        config.set("translation.remote.api-base", api);
+        config.set("translation.remote.model", model);
+        config.set("translation.remote.api-key", secret);
+        Cpi18n plugin = DictionaryCacheCases.plugin(root, resources, config);
+        DictionaryTranslator dict = tinyDictionary("蓝宝石");
+        RemoteTranslator remote = new RemoteTranslator(api, model, secret, 2000, 128, dict);
+        String text = "uncharted sapphire meadows", other = "uncharted violet islands", locale = "zh_cn";
+        Files.write(cache, ("zh_cn:\n  '" + other + "': 旧无来源结果\n").getBytes(StandardCharsets.UTF_8));
+        TranslationService seed = new TranslationService(plugin, dict, remote, "en_us", 1000, true);
+        try {
+            check(seed.prefersRemote(other, locale), "unsigned legacy row was trusted");
+            try (TranslationService.Scope scope = seed.scope(null, "window")) {
+                seed.translate("Sapphire", locale);
+                seed.translate(text, locale);
+                seed.translate(other, locale);
+                seed.translate("/help", locale);
+                seed.preview(other, locale);
+                scope.context("item-lore");
+                seed.translate(other, locale);
+            }
+            long[] window = seed.sceneStats().get("window");
+            check(java.util.Arrays.equals(new long[]{1, 1, 1}, window), "wrong first lookup classification");
+            window[0] = 999;
+            equal(1L, seed.sceneStats().get("window")[0]);
+            equal(1L, seed.sceneStats().get("item-lore")[2]);
+            replies.result = "蓝宝石草原";
+            equal(replies.result, seed.translateBlocking(text, locale));
+            replies.result = "紫罗兰岛";
+            equal(replies.result, seed.translateBlocking(other, locale));
+            equal(1L, seed.stats().get("ready"));
+            equal(1L, seed.stats().get("partial"));
+            equal(2L, seed.stats().get("fallback"));
+        } finally { seed.shutdown(); }
+        byte[] original = Files.readAllBytes(cache);
+        String yaml = new String(original, StandardCharsets.UTF_8);
+        for (String sensitive : new String[]{secret, model, "hiddenpass", "secretRoute", "hiddenQuery", "fixture://"})
+            check(!yaml.contains(sensitive), "provider details leaked into temp.yml");
+        equal(2, TranslationCacheFile.read(cache, 100).fingerprints.size());
+
+        // Rotating the credential or changing a timeout is not a change to the translation.
+        config.set("translation.remote.api-key", "rotatedFixtureKey");
+        config.set("translation.remote.timeout-ms", 3200);
+        TranslationService old = new TranslationService(plugin, dict,
+                new RemoteTranslator(api, model, "rotatedFixtureKey", 3200, 128, dict), "en_us", 1000, true);
+        try {
+            equal("蓝宝石草原", old.translate(text, locale));
+            equal("紫罗兰岛", old.translate(other, locale));
+            DictionaryTranslator changed = tinyDictionary("青玉");
+            TranslationService next = new TranslationService(plugin, changed, remote, "en_us", 1000, true, false);
+            try {
+                old.transferCacheTo(next);
+                check(next.translate(text, locale).contains("青玉") && next.prefersRemote(text, locale),
+                        "same-size partial glossary edit hidden by remote cache");
+                equal("紫罗兰岛", next.translate(other, locale));
+            } finally { next.shutdown(); }
+        } finally { old.shutdown(); }
+        equal(1, TranslationCacheFile.read(cache, 100).entries.size());
+        for (int mode = 0; mode < 5; mode++) {
+            config.set("translation.remote.api-base", mode == 1 ? api.replace("secretRoute", "otherRoute") : api);
+            config.set("translation.provider", mode == 2 ? "remote" : "hybrid");
+            RemoteTranslator provider = new RemoteTranslator(config.getString("translation.remote.api-base"),
+                    mode == 0 ? "otherModel" : model, "", 2000, 128, dict);
+            TranslationService candidate = new TranslationService(plugin, dict, provider,
+                    mode == 3 ? "zh_cn" : "en_us", 1000, mode != 4);
+            try {
+                check(candidate.prefersRemote(other, locale), "cache crossed configuration " + mode);
+            } finally { candidate.discard(); }
+        }
+        java.util.Map<String,String> row = new java.util.LinkedHashMap<>();
+        row.put("en", other);
+        row.put("zh_cn", "本地新模板");
+        row.put("zh_tw", "本地新模板");
+        config.set("translation.templates", java.util.Collections.singletonList(row));
+        TranslationService templates = new TranslationService(plugin, dict, remote, "en_us", 1000, true);
+        try {
+            equal("本地新模板", templates.translate(other, locale));
+            replies.result = "新译文";
+            equal(replies.result, templates.translateBlocking("unexplored distant meadows", locale));
+        } finally { templates.discard(); }
+        equal(1, TranslationCacheFile.read(cache, 100).entries.size());
+        config.set("translation.templates", null);
+        TranslationService pending = new TranslationService(plugin, dict, remote, "en_us", 1000, true);
+        try {
+            replies.result = "重新翻译草原";
+            equal(replies.result, pending.translateBlocking(text, locale));
+            Translator broken = (input, from, to) -> {
+                if (input.equals(text)) throw new IllegalStateException("fixture: pending row rejected");
+                return input;
+            };
+            TranslationService rejected = new TranslationService(plugin, broken, remote, "en_us", 1000, true, false);
+            byte[] baseline = Files.readAllBytes(cache);
+            try {
+                pending.transferCacheTo(rejected);
+                throw new AssertionError("failed pending import committed");
+            } catch (IllegalStateException expected) {
+                equal(replies.result, pending.translate(text, locale));
+            } finally { rejected.discard(); }
+            check(java.util.Arrays.equals(baseline, Files.readAllBytes(cache)), "failed import altered disk cache");
+            config.set("translation.remote.model", "replacement");
+            TranslationService next = new TranslationService(plugin, dict, remote, "en_us", 1000, true, false);
+            try {
+                pending.transferCacheTo(next);
+                check(next.prefersRemote(text, locale) && next.prefersRemote(other, locale),
+                        "pending or saved entry relabelled on reload");
+            } finally { next.shutdown(); }
+        } finally { pending.shutdown(); }
+        System.out.println("PASS per-row provider/glossary/config identity, secret-free YAML, discard and per-scene first lookups");
     }
 
     private static void verifyScenes(Cpi18n plugin, YamlConfiguration config, File resources,
@@ -553,6 +709,13 @@ public final class RealtimeCases {
         }
         while (!queue.isEmpty()) queue.remove().run();
         equal("chat window item-name item-lore prewarm ", sequence.toString());
+        int[] drops = {0};
+        queue.add(new net.bai.cpi18n.translate.TranslationQueue.Task("prewarm", () -> {}, 0, null, () -> drops[0]++));
+        for (int i = 1; i < 512; i++) check(queue.offer(net.bai.cpi18n.translate.TranslationQueue.task("chat", () -> {})),
+                "live reserve exhausted early");
+        check(queue.offer(net.bai.cpi18n.translate.TranslationQueue.task("window", () -> {}))
+                && queue.size() == 512 && drops[0] == 1, "saturated queue retained prewarm over live request");
+        check(!queue.offer(net.bai.cpi18n.translate.TranslationQueue.task("prewarm", () -> {})), "unbounded queue");
         config.set("translation.context-terms", null);
         config.set("translation.dictionary.modules", null);
         config.set("translation.missing.enabled", false);

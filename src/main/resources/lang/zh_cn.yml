@@ -24,13 +24,15 @@ messages:
       hint: "&7查看更多语言"
   command:
     set: "%prefix%&a语言已切换为 &f%name%&a。"
+    reset: "%prefix%&a已清除手动语言选择，将自动匹配客户端语言；无法匹配时使用服务器默认语言。"
+    reset-failed: "%prefix%&c无法清除语言偏好，请稍后重试或联系管理员。"
     invalid: "%prefix%&c未知的语言：&f%input%"
     available: "%prefix%&7可用语言：%locales%"
     player-only: "%prefix%&c只有玩家可以使用该命令。"
     no-permission: "%prefix%&c你没有权限使用该命令。"
     reloaded: "%prefix%&a配置已重载。"
     reload-failed: "%prefix%&c配置重载失败，请查看控制台。"
-    usage: "%prefix%&7用法：&b/lang &f<语言> &8| &b/cpi18n reload"
+    usage: "%prefix%&7用法：&b/lang &f<语言|reset> &8| &b/cpi18n reload"
     unknown: "%prefix%&c未知子命令。输入 /cpi18n help 查看帮助。"
     reload-cache-warning: "%prefix%&e配置已重载。翻译缓存存在异常，详情见控制台。"
     permission-required: "%prefix%&c需要权限 &f%permission%"
@@ -95,6 +97,37 @@ messages:
     stats-timing: |-
       &3  本地 P95 &f%localP95Us% µs  &7排队 P95 &f%queueP95Ms% ms  &7提优先级 &f%promoted%  &7窗口过期 &f%closedViews%
       &3  即时完整 &f%ready% &8(&b%readyPct%％&8)  &7部分译文 &f%partial%  &7原文回退 &f%fallback%
+    scenes:
+      header: "&3首屏完整命中率 &8· &7完整 / 部分 / 回退"
+      row: "&3  %scene% &b%rate%％ &8· &f%ready% &8/ &f%partial% &8/ &f%fallback%"
+      empty: "&7暂无各场景的首屏翻译记录。"
+      chat: "聊天"
+      actionbar: "动作栏"
+      title: "主标题"
+      subtitle: "副标题"
+      inventory: "背包"
+      window: "窗口标题"
+      item-name: "物品名称"
+      item-lore: "物品说明"
+      scoreboard: "计分板"
+      entity: "实体名称"
+      tab: "玩家列表"
+      bossbar: "首领栏"
+      other: "其他"
+    doctor:
+      title: "%prefix%&b本地诊断 &8· &7不连接数据库或远程翻译服务"
+      no-player: "&3  NMS &8· &7没有在线玩家，未检测玩家句柄和客户端语言。"
+      nms: "&3  NMS &8· &7可读取玩家句柄 %handle%  &7可读取客户端语言 %locale%"
+      translation: "&3  翻译 &f%enabled% &8· &7远程提供方 &f%remote%"
+      sample: "&3  窗口样本 &8→ &b%locale% &8· &7来源 &f%source%  &7跳过原因 &f%reason%"
+      failed: "%prefix%&c本地样本预览失败，请检查翻译配置和词典。"
+    benchmark:
+      busy: "%prefix%&e已有本地基准测试在运行，请稍后再试。"
+      failed: "%prefix%&c本地预览失败或翻译服务已切换，请稍后重试。"
+      result: |-
+        %prefix%&b本地预览基准 &8· &f%locale% &8· &7完成 &f%count%&8/&f%limit%  &7译文有变化 &f%changed%
+        &3  平均 &f%average% µs &8· &7P95 &f%p95% µs &8· &7固定样本，不联网、不写翻译缓存
+      limited: "&3  &e已提前停止，仅统计完成的预览。"
     dependency:
       summary: "%prefix%&7Java &f%java%  &7环境兼容 &f%compatible%"
       hooks: "%prefix%&7发包翻译 &f%packets%  &7PAPI 扩展 &f%papi%"
@@ -173,6 +206,7 @@ messages:
       next: "&b下一页 &3»"
       close: "&c关闭面板"
       stats: "&3◆ &b翻译统计"
+      doctor: "&3◆ &b本地诊断"
       missing-top: "&3◆ &b高频缺译"
       terms-list: "&3◆ &b增量术语"
       terms-conflicts: "&3◆ &b术语冲突"
@@ -183,6 +217,8 @@ messages:
       protect-list: "&3◆ &b保护词数量"
       debug: "&3◆ &b调试状态"
     terms:
+      exported: "%prefix%&a已导出 &f%count% &a条自定义术语至 &b%file%"
+      export-failed: "%prefix%&c未能导出。请检查增量词典中的无效、重复或敏感内容，以及 exports 目录的安全性和写入权限。"
       audit:
         usage: |-
           %prefix%&b/cpi18n terms check &f<词条> &8| &bsearch &f<关键词> [页码] &8· &7精确查询或模糊搜索
@@ -255,6 +291,7 @@ messages:
         admin: "&b/cpi18n admin &8· &7打开只读管理面板"
         open: "&b/lang  &8· &7打开语言菜单"
         select: "&b/lang &f<语言>  &8· &7切换语言"
+        reset: "&b/lang reset  &8· &7清除手动选择，恢复自动匹配语言"
         help: "&b/cpi18n help &f[页码]  &8· &7查看命令帮助"
         version: "&b/cpi18n version  &8· &7查看版本"
         reload: "&b/cpi18n reload  &8· &7重载配置和语言包"
@@ -262,10 +299,12 @@ messages:
         set: "&b/cpi18n set &f<玩家> &f<语言>  &8· &7设置玩家语言"
         languages: "&b/cpi18n languages  &8· &7列出语言包"
         dependency: "&b/cpi18n dependency  &8· &7查看依赖状态"
+        doctor: "&b/cpi18n doctor  &8· &7离线诊断依赖、NMS、配置与翻译"
         validate: "&b/cpi18n validate  &8· &7检查配置、语言包、词典和缓存"
         test: "&b/cpi18n test &f<语言> [--context=场景] <文本>  &8· &7本地预览，不联网"
         trace: "&b/cpi18n trace &f<语言> [--context=场景] <文本>  &8· &7诊断译文来源与跳过原因"
-        stats: "&b/cpi18n stats  &8· &7查看翻译、缺失、延迟与队列统计"
+        benchmark: "&b/cpi18n benchmark &f[1–256]  &8· &7异步测量本地预览，默认 64 次，预算 250 ms"
+        stats: "&b/cpi18n stats  &8· &7查看各场景首屏命中率、缺失、延迟与队列"
         missing: "&b/cpi18n missing list &f[页码]  &8· &7按次数查看缺失的界面译文"
         missing-top: "&b/cpi18n missing top  &8· &7查看最常缺失的 10 条原文"
         missing-ignore: "&b/cpi18n missing ignore &f<ID>  &8· &7忽略该记录"
@@ -280,6 +319,7 @@ messages:
         terms: "&b/cpi18n terms list &f[页码] &8| &bfind &f<关键词> [页码] &8· &7浏览增量术语\n&3  » &bcheck &f<词条> &8| &bsearch &f<关键词> &8| &bconflicts &8| &bvalidate &8· &7诊断词典与场景"
         terms-remove: "&b/cpi18n terms remove &f<原文>  &8· &7移除增量术语，支持多词原文"
         terms-reload: "&b/cpi18n terms reload  &8· &7仅重载词典"
+        terms-export: "&b/cpi18n terms export  &8· &7仅导出自定义术语至 exports，不覆盖已有文件"
         terms-add: "&b/cpi18n terms add &f<原文> &8=> &f<译文>  &8· &7添加术语"
         protect: "&b/cpi18n protect list  &8· &7查看保护词数量"
         protect-edit: "&b/cpi18n protect &f<add 或 remove> &f<词>  &8· &7编辑保护词"

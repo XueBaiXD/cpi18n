@@ -24,13 +24,15 @@ messages:
       hint: "&7Show more languages"
   command:
     set: "%prefix%&aLanguage changed to &f%name%&a."
+    reset: "%prefix%&aLanguage preference cleared. Your client language will be used when supported, otherwise the server default."
+    reset-failed: "%prefix%&cCould not clear your language preference. Try again later or contact an administrator."
     invalid: "%prefix%&cUnknown language: &f%input%"
     available: "%prefix%&7Available languages: %locales%"
     player-only: "%prefix%&cOnly players can use this command."
     no-permission: "%prefix%&cYou do not have permission to use this command."
     reloaded: "%prefix%&aConfiguration reloaded."
     reload-failed: "%prefix%&cReload failed, check the console."
-    usage: "%prefix%&7Usage: &b/lang &f<locale> &8| &b/cpi18n reload"
+    usage: "%prefix%&7Usage: &b/lang &f<locale|reset> &8| &b/cpi18n reload"
     unknown: "%prefix%&cUnknown command. Use /cpi18n help to see available commands."
     reload-cache-warning: "%prefix%&eConfiguration reloaded with a translation cache warning. See the console for details."
     permission-required: "%prefix%&cRequired permission &f%permission%"
@@ -95,6 +97,37 @@ messages:
     stats-timing: |-
       &3  Local P95 &f%localP95Us% µs  &7Queue P95 &f%queueP95Ms% ms  &7Promoted &f%promoted%  &7Closed views &f%closedViews%
       &3  Immediate &f%ready% &8(&b%readyPct%%&8)  &7Partial &f%partial%  &7Original fallback &f%fallback%
+    scenes:
+      header: "&3First-view hit rate &8· &7Ready / Partial / Fallback"
+      row: "&3  %scene% &b%rate%% &8· &f%ready% &8/ &f%partial% &8/ &f%fallback%"
+      empty: "&7No first-view samples yet."
+      chat: "Chat"
+      actionbar: "Action bar"
+      title: "Title"
+      subtitle: "Subtitle"
+      inventory: "Inventory"
+      window: "Window title"
+      item-name: "Item name"
+      item-lore: "Item lore"
+      scoreboard: "Scoreboard"
+      entity: "Entity name"
+      tab: "Player list"
+      bossbar: "Boss bar"
+      other: "Other"
+    doctor:
+      title: "%prefix%&bLocal diagnostics &8· &7No database or translation provider connections"
+      no-player: "&3  NMS &8· &7No players online. Player handle and client language checks skipped."
+      nms: "&3  NMS &8· &7Player handle readable %handle%  &7Client language readable %locale%"
+      translation: "&3  Translation &f%enabled% &8· &7Remote provider &f%remote%"
+      sample: "&3  Window sample &8→ &b%locale% &8· &7Source &f%source%  &7Skip reason &f%reason%"
+      failed: "%prefix%&cLocal sample failed. Check the translation settings and dictionary."
+    benchmark:
+      busy: "%prefix%&eA local benchmark is already running. Please try again later."
+      failed: "%prefix%&cThe local preview failed or the translation service changed. Please try again."
+      result: |-
+        %prefix%&bLocal preview benchmark &8· &f%locale% &8· &7Completed &f%count%&8/&f%limit%  &7Changed &f%changed%
+        &3  Mean &f%average% µs &8· &7P95 &f%p95% µs &8· &7Fixed samples, no network requests or translation cache writes
+      limited: "&3  &eStopped early. Only completed previews are included."
     dependency:
       summary: "%prefix%&7Java &f%java%  &7Compatible &f%compatible%"
       hooks: "%prefix%&7Packet translation &f%packets%  &7PAPI expansion &f%papi%"
@@ -173,6 +206,7 @@ messages:
       next: "&bNext page &3»"
       close: "&cClose panel"
       stats: "&3◆ &bTranslation stats"
+      doctor: "&3◆ &bLocal diagnostics"
       missing-top: "&3◆ &bTop missing translations"
       terms-list: "&3◆ &bCustom terms"
       terms-conflicts: "&3◆ &bTerm conflicts"
@@ -183,6 +217,8 @@ messages:
       protect-list: "&3◆ &bProtected word count"
       debug: "&3◆ &bDebug status"
     terms:
+      exported: "%prefix%&aExported &f%count% &acustom terms to &b%file%"
+      export-failed: "%prefix%&cExport failed. Check for invalid, duplicate or sensitive entries and ensure exports is a safe, writable directory."
       audit:
         usage: |-
           %prefix%&b/cpi18n terms check &f<term> &8| &bsearch &f<text> [page] &8· &7Exact or partial lookup
@@ -255,6 +291,7 @@ messages:
         admin: "&b/cpi18n admin &8· &7Open the read-only admin panel"
         open: "&b/lang  &8· &7Open the language menu"
         select: "&b/lang &f<language>  &8· &7Switch language"
+        reset: "&b/lang reset  &8· &7Clear your preference and resume automatic language selection"
         help: "&b/cpi18n help &f[page]  &8· &7Show command help"
         version: "&b/cpi18n version  &8· &7Show version"
         reload: "&b/cpi18n reload  &8· &7Reload settings and languages"
@@ -262,10 +299,12 @@ messages:
         set: "&b/cpi18n set &f<player> &f<language>  &8· &7Set a player's language"
         languages: "&b/cpi18n languages  &8· &7List language packs"
         dependency: "&b/cpi18n dependency  &8· &7Show integration status"
+        doctor: "&b/cpi18n doctor  &8· &7Check dependencies, NMS, configuration and translation offline"
         validate: "&b/cpi18n validate  &8· &7Check settings, languages, dictionary and cache"
         test: "&b/cpi18n test &f<locale> [--context=name] <text>  &8· &7Preview offline"
         trace: "&b/cpi18n trace &f<locale> [--context=name] <text>  &8· &7Explain sources and skips offline"
-        stats: "&b/cpi18n stats  &8· &7Show translations, misses, latency and queue stats"
+        benchmark: "&b/cpi18n benchmark &f[1–256]  &8· &7Time local previews asynchronously (default 64, budget 250 ms)"
+        stats: "&b/cpi18n stats  &8· &7Show first-view hit rates by scene, misses, latency and queue stats"
         missing: "&b/cpi18n missing list &f[page]  &8· &7Browse missing UI translations by frequency"
         missing-top: "&b/cpi18n missing top  &8· &7Show the 10 most frequent missing entries"
         missing-ignore: "&b/cpi18n missing ignore &f<ID>  &8· &7Ignore this entry"
@@ -280,6 +319,7 @@ messages:
         terms: "&b/cpi18n terms list &f[page] &8| &bfind &f<keyword> [page] &8· &7Browse custom terms\n&3  » &bcheck &f<term> &8| &bsearch &f<text> &8| &bconflicts &8| &bvalidate &8· &7Inspect the glossary and context rules"
         terms-remove: "&b/cpi18n terms remove &f<source>  &8· &7Remove a custom term or phrase"
         terms-reload: "&b/cpi18n terms reload  &8· &7Reload only the dictionary"
+        terms-export: "&b/cpi18n terms export  &8· &7Export only custom terms to exports without overwriting files"
         terms-add: "&b/cpi18n terms add &f<source> &8=> &f<translation>  &8· &7Add glossary entry"
         protect: "&b/cpi18n protect list  &8· &7Count protected words"
         protect-edit: "&b/cpi18n protect &f<add or remove> &f<word>  &8· &7Edit protected words"

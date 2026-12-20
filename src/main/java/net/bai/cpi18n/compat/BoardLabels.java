@@ -5,9 +5,11 @@ import org.bukkit.configuration.ConfigurationSection;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Explicit source overrides and optional abbreviations of already translated labels. */
 public final class BoardLabels {
+    private static final Pattern FORMATTING = Pattern.compile("(?i)[§&](?:#[0-9a-f]{6}|[0-9a-fk-orx])");
     private final Map<String,Map<String,String>> labels = new HashMap<>();
 
     public BoardLabels(ConfigurationSection config) {
@@ -19,7 +21,8 @@ public final class BoardLabels {
             for (String key : group.getKeys(false)) {
                 if (!group.isString(key)) continue;
                 String replacement = group.getString(key).trim();
-                if (replacement.isEmpty() || key.trim().isEmpty() || replacement.contains("\n") || replacement.contains("\r")) continue;
+                if (key.trim().isEmpty() || FORMATTING.matcher(replacement).replaceAll("").trim().isEmpty()
+                        || replacement.endsWith("§") || replacement.codePoints().anyMatch(Character::isISOControl)) continue;
                 terms.put(key.trim().toLowerCase(Locale.ROOT), replacement);
             }
             if (!terms.isEmpty()) labels.put(normalize(code), terms);
@@ -32,7 +35,11 @@ public final class BoardLabels {
         if (terms == null) return null;
         int end = 0;
         while (end < text.length() && text.charAt(end) != ':' && text.charAt(end) != '：') end++;
-        if (end < text.length() && text.startsWith("://", end)) return null;
+        if (end < text.length()) {
+            int value = end + 1;
+            while (value < text.length() && Character.isWhitespace(text.charAt(value))) value++;
+            if (text.startsWith("//", value) || text.startsWith("／／", value)) return null;
+        }
         // The caller strips leading colours. Preserve trailing formatting, spaces and values verbatim.
         while (end > 0) {
             if (Character.isWhitespace(text.charAt(end - 1))) end--;
@@ -40,6 +47,7 @@ public final class BoardLabels {
                     && "0123456789abcdefklmnorx".indexOf(Character.toLowerCase(text.charAt(end - 1))) >= 0) end -= 2;
             else break;
         }
+        if (end == 0) return null;
         String value = terms.get(text.substring(0, end).toLowerCase(Locale.ROOT));
         return value == null ? null : value + text.substring(end);
     }

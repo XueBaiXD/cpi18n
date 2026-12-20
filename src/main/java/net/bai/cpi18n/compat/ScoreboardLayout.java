@@ -10,20 +10,27 @@ import java.util.regex.Pattern;
 /** The server and the viewing client must both support the wider wire format. */
 public final class ScoreboardLayout {
     // A § pair may also be an invisible line identifier, not necessarily a Bukkit colour.
-    private static final String CODE = "§x(?:§[0-9a-f]){6}|&x(?:&[0-9a-f]){6}|§\\S|&[0-9a-fk-orx]";
+    private static final String CODE = "§x(?:§[0-9a-f]){6}|&x(?:&[0-9a-f]){6}|[§&]#[0-9a-f]{6}|§\\S|&[0-9a-fk-orx]";
     private static final Pattern FORMAT = Pattern.compile(CODE, Pattern.CASE_INSENSITIVE);
     private static final Pattern CODE_RUN = Pattern.compile("(?:" + CODE + ")++", Pattern.CASE_INSENSITIVE);
     private static final Pattern BAR = Pattern.compile("[\\[\\]|─━│┃▀-▟■□▪▫▮▯▰▱▬❚●○◆◇♥♡❤]");
-    private static final String GRAPHICS = BAR.pattern() + "+|[-=#>]{3,}"
-            + "|[\\x{1F000}-\\x{1FAFF}\\x{200D}\\x{FE0F}]+";
-    private static final String DECORATION = CODE + "|" + GRAPHICS;
+    private static final String GRAPHICS = BAR.pattern() + "+|[-=#>]{3,}|(?-i:(?:[Il](?:" + CODE + ")*+){4,}+)"
+            + "|[\\p{So}\\p{Co}\\x{1F000}-\\x{1FAFF}\\x{200D}\\x{FE0F}]+";
+    private static final String DECORATION = CODE + "|" + GRAPHICS + "|%[^%\\s]{1,128}%|\\$?\\{[^{}\\s]{1,128}\\}";
     private static final Pattern FRAME = Pattern.compile(DECORATION + "| {2,}", Pattern.CASE_INSENSITIVE);
     private static final Pattern FLAT_FRAME = Pattern.compile(DECORATION + "| +", Pattern.CASE_INSENSITIVE);
     private static final Pattern GAP = Pattern.compile(" {2,}");
     // Only the leading label, never a word inside a player name or after a value separator.
     private static final Pattern LABEL = Pattern.compile("(?:" + DECORATION + "|[ »•➤])*+(\\p{L}++(?: \\p{L}++)*+)"
             + "(?=$| |[:：](?!//)|" + GRAPHICS + "|(?:" + CODE + ")++(?![\\p{L}_]))", Pattern.CASE_INSENSITIVE);
-    private static final Pattern NUMBER = Pattern.compile("[+-]?[$¥￥€£]?\\p{Nd}++(?:[.,:/]\\p{Nd}++)*+[%％]?");
+    private static final String VALUE = "(?i:(?<!\\w)x)?[+−-]?\\p{Sc}?[+−-]?\\p{Nd}++(?:[.,:/-]\\p{Nd}++)*+"
+            + "(?:[%％]|(?i:ms|k|m|b|g|t|s|h|d|x)(?![\\p{L}_]))?";
+    private static final Pattern NUMBER = Pattern.compile(VALUE);
+    private static final Pattern VALUE_CELL = Pattern.compile("(?:[ :：/()]+|" + VALUE + ")++");
+    private static final Pattern LABEL_END = Pattern.compile("(?:" + CODE + "| )*+"
+            + "(?:$|[:：](?!(?:" + CODE + "| )*+[/／])|" + GRAPHICS + "|" + VALUE + "(?![\\p{L}_]))",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern VALUE_PREFIX = Pattern.compile("[:：](?:" + CODE + "| )*+$", Pattern.CASE_INSENSITIVE);
 
     private final int fieldLimit;
     private final int displayLimit;
@@ -60,9 +67,17 @@ public final class ScoreboardLayout {
      */
     public static Function<String, String> withStrategy(Function<String, String> fn, String locale,
                                                         Strategy strategy, boolean autoShort) {
+        return withStrategy(fn, locale, strategy, autoShort, null);
+    }
+
+    /** Overrides are a local exact-label lookup, never another translation or remote request. */
+    public static Function<String, String> withStrategy(Function<String, String> fn, String locale,
+                                                        Strategy strategy, boolean autoShort,
+                                                        Function<String,String> overrides) {
         if (strategy == null) strategy = Strategy.BALANCED;
-        if (strategy == Strategy.FULL || (!autoShort && strategy != Strategy.ORIGINAL)) return fn;
-        return new Policy(fn, locale, strategy);
+        if (!autoShort && strategy != Strategy.ORIGINAL) strategy = Strategy.FULL;
+        if (strategy == Strategy.FULL && overrides == null) return fn;
+        return new Policy(fn, locale, strategy, overrides);
     }
 
     private static boolean originalOnOverflow(Function<String, String> translate) {
@@ -71,17 +86,23 @@ public final class ScoreboardLayout {
 
     private static final class Policy implements Function<String, String> {
         private final Function<String, String> delegate;
+        private final Function<String, String> overrides;
         private final String locale;
         private final Strategy strategy;
 
-        private Policy(Function<String, String> delegate, String locale, Strategy strategy) {
+        private Policy(Function<String, String> delegate, String locale, Strategy strategy, Function<String,String> overrides) {
             this.delegate = Objects.requireNonNull(delegate);
+            this.overrides = overrides;
             this.locale = locale;
             this.strategy = strategy;
         }
 
         @Override
         public String apply(String text) {
+            if (overrides != null) {
+                String override = overrides.apply(text);
+                if (override != null) return override;
+            }
             String result = delegate.apply(text);
             if (strategy != Strategy.COMPACT || text == null || result == null || text.equals(result)) return result;
             return valid(result) && preservesNumbers(text, result) ? shorten(text, result) : text;
@@ -89,20 +110,47 @@ public final class ScoreboardLayout {
 
         private String shorten(String source, String translated) {
             // Never abbreviate a miss, a protected name or a label whose value alone changed.
-            if (translated == null || translated.equals(source)) return translated;
+            if (strategy == Strategy.FULL || translated == null || translated.equals(source)) return translated;
             Matcher label = LABEL.matcher(translated);
-            if (!label.lookingAt()) return translated;
+            if (!label.lookingAt() || !LABEL_END.matcher(translated).region(label.end(1), translated.length()).lookingAt()) {
+                return translated;
+            }
             String full = label.group(1);
             String shortForm = BoardLabels.abbreviation(full, locale);
             if (shortForm == null) return translated;
             Matcher before = LABEL.matcher(source);
-            if (before.lookingAt() && full.equalsIgnoreCase(before.group(1))) return translated;
+            if (before.lookingAt() && (full.equalsIgnoreCase(before.group(1))
+                    || overrides != null && overrides.apply(before.group(1)) != null)) return translated;
             return translated.substring(0, label.start(1)) + shortForm + translated.substring(label.end(1));
         }
     }
 
     public String display(String original, Function<String, String> translate) {
         return fit(original, displayLimit, translate);
+    }
+
+    /** A separate value node (e.g. Player: <colored name>) is not a leading label. */
+    public static Function<String,String> valueLocalizer(String prefix, Function<String,String> translate) {
+        if (prefix == null || !VALUE_PREFIX.matcher(prefix).find()) return translate;
+        return withoutShortening(translate);
+    }
+
+    private static Function<String,String> withoutShortening(Function<String,String> translate) {
+        if (!(translate instanceof Policy)) return translate;
+        Policy policy = (Policy) translate;
+        if (originalOnOverflow(translate)) return policy.overrides == null ? translate
+                : new Policy(policy.delegate, policy.locale, policy.strategy, null);
+        return policy.delegate;
+    }
+
+    /** Keep JSON colours (including RGB), fonts, interaction data and child boundaries intact.
+     * In a multi-node label we cannot prove that an individual node is a whole label. */
+    public static String component(String json, Function<String,String> translate) {
+        TextComponents.Message message = new TextComponents.Message(json);
+        int[] literals = {0};
+        boolean multiple = message.any(part -> !part.trim().isEmpty() && ++literals[0] > 1);
+        Function<String,String> local = multiple ? withoutShortening(translate) : translate;
+        return message.translate(text -> fit(text, Integer.MAX_VALUE, local));
     }
 
     public static String fit(String original, int limit, Function<String, String> translate) {
@@ -127,15 +175,16 @@ public final class ScoreboardLayout {
 
     /** A visible team member is part of the line. Never move text across a player name. */
     public String[] team(String prefix, String suffix, boolean invisible, Function<String, String> translate) {
+        Function<String,String> rightLookup = valueLocalizer(prefix, translate);
         if (!invisible || fieldLimit > 16) {
-            return new String[]{fit(prefix, fieldLimit, translate), fit(suffix, fieldLimit, translate)};
+            return new String[]{fit(prefix, fieldLimit, translate), fit(suffix, fieldLimit, rightLookup)};
         }
 
         // The callback may queue a remote request. Choose the lookup unit *before* calling it.
         String source = join(prefix, suffix);
         boolean together = phrase(prefix, suffix);
         String leftSource = together ? source : prefix, rightSource = together ? "" : suffix;
-        String left = localize(leftSource, translate), right = localize(rightSource, translate);
+        String left = localize(leftSource, translate), right = localize(rightSource, rightLookup);
         if (source.equals(join(left, right))) return new String[]{prefix, suffix};
 
         // A hidden entry represents one row. On strict overflow keep its original seam and both fields.
@@ -143,7 +192,8 @@ public final class ScoreboardLayout {
         String[] row = place(left, right);
         if (row == null && translate instanceof Policy) {
             Policy policy = (Policy) translate;
-            String briefLeft = policy.shorten(leftSource, left), briefRight = policy.shorten(rightSource, right);
+            String briefLeft = policy.shorten(leftSource, left);
+            String briefRight = rightLookup == translate ? policy.shorten(rightSource, right) : right;
             boolean canLeft = !Objects.equals(left, briefLeft), canRight = !Objects.equals(right, briefRight);
             // Prefer changing only the overflowing field. A shorter neighbour may free a legal seam.
             if (canLeft && !fits(left)) row = place(briefLeft, right);
@@ -222,7 +272,9 @@ public final class ScoreboardLayout {
     }
 
     private static boolean letters(String text, int from, int to) {
-        for (int i = from; i < to; i++) if (Character.isLetter(text.charAt(i))) return true;
+        for (int i = from; i < to; i++) {
+            if (Character.isLetter(text.charAt(i))) return !VALUE_CELL.matcher(text).region(from, to).matches();
+        }
         return false;
     }
 
@@ -249,7 +301,9 @@ public final class ScoreboardLayout {
         do {
             if (!now.find()) return null;
             String before = body.substring(a, old.start()), after = result.substring(b, now.start());
-            if (letters(before, 0, before.length()) ? after.trim().isEmpty() : !before.equals(after)) return null;
+            if (letters(before, 0, before.length())) {
+                if (after.trim().isEmpty() || !preservesNumbers(before, after)) return null;
+            } else if (!before.equals(after)) return null;
             out.append(after);
             String token = old.group();
             if (!token.equals(now.group()) && !(token.startsWith(" ") && now.group().startsWith(" "))) return null;
@@ -257,7 +311,7 @@ public final class ScoreboardLayout {
             a = old.end();
             b = now.end();
         } while (old.find());
-        if (now.find() || result.substring(b).trim().isEmpty()) return null;
+        if (now.find() || result.substring(b).trim().isEmpty() || !preservesNumbers(body.substring(a), result.substring(b))) return null;
         return out.append(result, b, result.length()).toString();
     }
 
@@ -344,7 +398,7 @@ public final class ScoreboardLayout {
 
     private static boolean resets(char code, int length) {
         // A complete RGB sequence sets a colour. A bare §x can be a unique ID; never repeat it.
-        return length == 14 || "0123456789abcdefr".indexOf(Character.toLowerCase(code)) >= 0;
+        return length == 14 || length == 8 || "0123456789abcdefr".indexOf(Character.toLowerCase(code)) >= 0;
     }
 
     private static boolean continuation(int cp) {

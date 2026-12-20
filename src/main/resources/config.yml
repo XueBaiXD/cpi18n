@@ -31,8 +31,10 @@ gui:
 
 # 玩家语言设置存储
 storage:
-  # mysql 或 memory
-  type: memory
+  # file：按 UUID 保存在 player-locales/，重启仍保留，适合单服（新安装默认）。
+  # memory：仅本次启动；mysql：多服共享，后台连接。切换类型不会迁移旧记录。
+  # /lang reset 删除手选记录，恢复跟随客户端；不影响管理员锁定。
+  type: file
   mysql:
     host: 127.0.0.1
     port: 3306
@@ -289,6 +291,8 @@ translation:
     enabled: false
     max-entries: 500
     retention-days: 14
+  # 开启后启动、重载及每约 5 分钟分批预热高频安全界面；不回放聊天。
+  # 手写短语和自动预热合计每轮最多 64 次，且最多占每分钟请求预算的 1/4。
   auto-prewarm:
     enabled: false
     min-occurrences: 5
@@ -319,7 +323,7 @@ translation:
     max-requests-per-minute: 120
     # 入队后超过时限仍未开始的任务直接丢弃，不占远程额度。范围 100–60000 毫秒。
     max-queue-ms: 5000
-    # 启动和重载后预热指定的固定界面短句；最多处理 64 个语言与短句组合。不重发历史聊天。
+    # 启动和重载后分批预热前 256 条固定界面短句；与自动预热共享请求预算。不重发历史聊天。
     prewarm: []
     # 0 表示立即显示词典结果或原文。超时后不重复补发，稍后返回的翻译仍可供同类消息使用。
     chat-wait-ms: 250

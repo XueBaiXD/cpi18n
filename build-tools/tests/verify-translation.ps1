@@ -15,7 +15,7 @@ try {
     $sources = @('Translator','DictionaryTranslator','TextComponents','PlayerNames','TextProtection','TranslationCacheFile','TranslationService') | ForEach-Object { "$src/translate/$_.java" }
     $sources += @("$root/src/main/java/net/bai/cpi18n/translate/CustomTerms.java", "$root/src/main/java/net/bai/cpi18n/compat/ScoreboardLayout.java")
     $sources += @("$root/src/main/java/net/bai/cpi18n/translate/GameTemplates.java", "$root/src/main/java/net/bai/cpi18n/translate/RemotePolicy.java")
-    $extra = @('TemplateCases','ContextCases','SampleCases','LoreCases','PrisonCases','ProtectionCases')
+    $extra = @('TemplateCases','ContextCases','SampleCases','LoreCases','PrisonCases','ProtectionCases','StorageCases','ReloadCases')
     $sources += $extra | ForEach-Object { "$PSScriptRoot/state/$_.java" }
     $sources += @('translate/ChatEcho','translate/ServerProfile','translate/TranslationQueue','translate/UiSamples','translate/ContextTerms','compat/LoreLayout') | ForEach-Object { "$root/src/main/java/net/bai/cpi18n/$_.java" }
     $enc = New-Object Text.UTF8Encoding($false)
@@ -37,19 +37,28 @@ public interface Cpi18n extends org.bukkit.plugin.Plugin {
         'command/TermDiagnostics','command/TermCommand','command/CommandMessages','command/FeatureCommandRouter',
         'command/MissingCommand','command/ConfigValidator','command/AdminPanel') | ForEach-Object { "$root/src/main/java/net/bai/cpi18n/$_.java" }
     $sources += @("$PSScriptRoot/packet/PacketViewCases.java", "$PSScriptRoot/command/CommandCases.java")
+    $sources += @('protocol/PendingPayloads','storage/MySqlStorage') | ForEach-Object { "$src/$_.java" }
+    $sources += @('ReloadSettings','translate/PrewarmBatch','storage/FileStorage','storage/DeferredStorage','command/LocalBenchmark',
+        'command/TermExport','nms/NmsAccess','nms/MemberReader','nms/ClickWindowHeader') | ForEach-Object { "$root/src/main/java/net/bai/cpi18n/$_.java" }
+    $sources += "$PSScriptRoot/state/PayloadAndStorageCases.java"
+    $sources += Get-ChildItem -Path "$PSScriptRoot/nms" -Recurse -File -Filter '*.java' | ForEach-Object { $_.FullName }
     & "$Jdk21/bin/javac" --release 8 -Xlint:-options -proc:none -encoding UTF-8 -cp $classpath -d $temp @sources
     if ($LASTEXITCODE) { throw 'Test compilation failed' }
+    $failed = @()
     foreach ($jdk in $Jdk8,$Jdk21) {
-        foreach ($test in (@('DictionaryCacheCases','RealtimeCases','BoardCases','RemoteCases','PacketViewCases','CommandCases') + $extra)) {
+        foreach ($test in (@('DictionaryCacheCases','RealtimeCases','BoardCases','RemoteCases','PacketViewCases','CommandCases','NmsRegressionTest','PayloadAndStorageCases') + $extra)) {
             $scratch = (New-Item -ItemType Directory -Path (Join-Path $temp ([guid]::NewGuid().ToString('N')))).FullName
             Write-Host "$jdk : $test"
             $class = if ($test -eq 'BoardCases' -or $test -in $extra) { "net.bai.cpi18n.$test" } else { "cn.comicalpixel.cpi18n.translate.$test" }
             if ($test -eq 'PacketViewCases') { $class = 'net.bai.cpi18n.tests.packet.PacketViewCases' }
             if ($test -eq 'CommandCases') { $class = 'net.bai.cpi18n.command.CommandCases' }
+            if ($test -eq 'NmsRegressionTest') { $class = 'net.bai.cpi18n.tests.nms.NmsRegressionTest' }
+            if ($test -eq 'PayloadAndStorageCases') { $class = 'cn.comicalpixel.cpi18n.protocol.PayloadAndStorageCases' }
             & "$jdk/bin/java" -ea '-Dfile.encoding=UTF-8' -cp $classpath $class $scratch "$root/src/main/resources"
-            if ($LASTEXITCODE) { throw "$test failed" }
+            if ($LASTEXITCODE) { $failed += "$jdk - $test" }
         }
     }
+    if ($failed.Count) { throw ("Failed cases: " + ($failed -join ", ")) }
 } finally {
     if ((Resolve-Path -LiteralPath $temp).Path -ne [IO.Path]::GetFullPath((Join-Path $tmpRoot $id))) { throw 'Unexpected test folder' }
     Remove-Item -LiteralPath $temp -Recurse -Force

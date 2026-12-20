@@ -20,6 +20,8 @@ public final class DictionaryCacheCases {
     public static void main(String[] args) throws Exception {
         Path root = Paths.get(args[0]), resources = Paths.get(args[1]);
         Files.createDirectories(root);
+        reloadFailure(root.resolve("failed-handoff"), resources);
+        remoteScenes(root.resolve("remote-scenes"), resources);
         moduleTranslationCases(root, resources);
         prisonProfile(root.resolve("prison-profile"), resources);
         int bundledCount;
@@ -42,9 +44,18 @@ public final class DictionaryCacheCases {
         }
         Files.write(cache, legacy.toString().getBytes(StandardCharsets.UTF_8));
         TranslationCacheFile.Snapshot loaded = TranslationCacheFile.read(cache, 100);
-        check(loaded.invalid == 2 && expected.equals(loaded.entries), "legacy literal keys");
+        check(loaded.invalid == 2 && expected.equals(loaded.entries) && loaded.fingerprints.isEmpty(), "legacy literal keys");
         TranslationCacheFile.write(cache, loaded.entries);
         check(expected.equals(TranslationCacheFile.read(cache,100).entries), "second read after flush");
+        String first = loaded.entries.keySet().iterator().next();
+        String fingerprint = TranslationCacheFile.fingerprint("ab", "c");
+        check(!fingerprint.equals(TranslationCacheFile.fingerprint("a", "bc")), "ambiguous fingerprint fields");
+        loaded.fingerprints.put(first, fingerprint);
+        loaded.writtenAt.put(first, 1234L);
+        TranslationCacheFile.write(cache, loaded);
+        TranslationCacheFile.Snapshot roundTrip = TranslationCacheFile.read(cache, 100);
+        check(expected.equals(roundTrip.entries) && loaded.writtenAt.equals(roundTrip.writtenAt)
+                && loaded.fingerprints.equals(roundTrip.fingerprints), "mixed timestamp/fingerprint rows");
         byte[] broken = "bad: [\n".getBytes(StandardCharsets.UTF_8);
         Files.write(cache,broken);
         try {
@@ -135,7 +146,75 @@ public final class DictionaryCacheCases {
         System.out.println("PASS cache punctuation / YAML migration / custom edits / optional dictionary layers");
     }
 
-    private static Cpi18n plugin(Path root, Path resources, YamlConfiguration config) {
+    private static void reloadFailure(Path root, Path resources) throws Exception {
+        Files.createDirectories(root);
+        Path cache = root.resolve("temp.yml");
+        Cpi18n plugin = plugin(root, resources, new YamlConfiguration());
+        Translator local = (text, from, to) -> "旧服务正常";
+        TranslationService old = new TranslationService(plugin, local, null, "en_us", 1000, true);
+        TranslationService candidate = new TranslationService(plugin, local, null, "en_us", 1000, true, false);
+        boolean[] cancelled = {false};
+        Class<?> type = org.bukkit.scheduler.BukkitTask.class;
+        java.lang.reflect.Field timer = TranslationService.class.getDeclaredField("persistTask");
+        timer.setAccessible(true);
+        timer.set(old, Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p,m,a) -> {
+            if (!"cancel".equals(m.getName())) throw new AssertionError(m.getName());
+            cancelled[0] = true;
+            return null;
+        }));
+        byte[] broken = "zh_cn: [".getBytes(StandardCharsets.UTF_8);
+        Files.write(cache, broken);
+        try {
+            try {
+                old.transferCacheTo(candidate);
+                throw new AssertionError("invalid cache committed a reload");
+            } catch (IllegalStateException expected) {
+                check(!cancelled[0] && "旧服务正常".equals(old.translate("unexplored mountains", "zh_cn")),
+                        "failed import retired the old service or cancelled its timer");
+            } finally {
+                candidate.discard();
+            }
+            check(Arrays.equals(broken, Files.readAllBytes(cache)), "candidate rewrote broken cache");
+            Files.write(cache, new byte[0]);
+            TranslationService next = new TranslationService(plugin, local, null, "en_us", 1000, true, false);
+            try {
+                old.transferCacheTo(next);
+                check(cancelled[0] && "旧服务正常".equals(next.translate("unexplored mountains", "zh_cn")),
+                        "retry did not commit the handoff");
+            } finally { next.shutdown(); }
+        } finally { old.shutdown(); }
+    }
+
+    private static void remoteScenes(Path root, Path resources) throws Exception {
+        Files.createDirectories(root);
+        YamlConfiguration config = new YamlConfiguration();
+        Cpi18n plugin = plugin(root, resources, config);
+        RemoteTranslator remote = new RemoteTranslator("fixture://unused", "fixture", "", 1500, 128, null);
+        String path = "translation.remote.apply-to", text = "unexplored mountains", locale = "zh_cn";
+        for (int mode = 0; mode < 3; mode++) {
+            if (mode == 1) config.set(path, Arrays.asList(" GUI ", "item", "Holo", "scoreboard", "tab", "bossbar"));
+            if (mode == 2) config.set(path, Collections.emptyList());
+            TranslationService service = new TranslationService(plugin, null, remote, "en_us", 1000, true, false);
+            try {
+                for (String scene : Arrays.asList("chat", "actionbar", "title", "subtitle"))
+                    check(Boolean.toString(mode == 0).equals(service.preview(text, locale, scene).get("remote")), scene);
+                for (String scene : Arrays.asList("window", "inventory", "item-name", "item-lore"))
+                    check(Boolean.toString(mode != 2).equals(service.preview(text, locale, scene).get("remote")), scene);
+                for (String scene : Arrays.asList("scoreboard", "entity", "tab", "bossbar"))
+                    check(Boolean.toString(mode == 1).equals(service.preview(text, locale, scene).get("remote")), scene);
+                check(service.stats().get("requests") == 0 && service.stats().get("remote") == 0, "trace side effects");
+                if (mode == 2) {
+                    check("false".equals(service.preview(text, locale).get("remote")), "empty list enabled remote");
+                    try (TranslationService.Scope ignored = service.scope(null, "item-lore")) {
+                        check(service.warmAsync(text, locale, true, job -> { throw new AssertionError("disabled scene queued"); })
+                                .isDone(), "trace disagrees with queue admission");
+                    }
+                }
+            } finally { service.discard(); }
+        }
+    }
+
+    static Cpi18n plugin(Path root, Path resources, YamlConfiguration config) {
         PlayerNames players = new PlayerNames();
         return (Cpi18n) Proxy.newProxyInstance(Cpi18n.class.getClassLoader(), new Class<?>[]{Cpi18n.class}, (p,m,a)-> {
             switch (m.getName()) {

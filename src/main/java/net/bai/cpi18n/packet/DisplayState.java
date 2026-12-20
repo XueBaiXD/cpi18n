@@ -142,7 +142,11 @@ public final class DisplayState {
         Set<View> targets = watching.get(job);
         boolean first = targets == null;
         if (first) {
-            if (watching.size() >= MAX_JOBS) return false;
+            if (watching.size() >= MAX_JOBS) {
+                // Removed entities and superseded language revisions must not monopolize the cap.
+                watching.values().removeIf(Set::isEmpty);
+                if (watching.size() >= MAX_JOBS) return false;
+            }
             targets = new HashSet<>();
             watching.put(job, targets);
         }
@@ -152,7 +156,7 @@ public final class DisplayState {
 
     public synchronized boolean complete(CompletableFuture<Void> job, boolean success) {
         Set<View> targets = watching.remove(job);
-        if (!success || targets == null) return false;
+        if (!success || targets == null || targets.isEmpty()) return false;
         for (View view : targets) queue.putIfAbsent(view, false);
         return schedule();
     }

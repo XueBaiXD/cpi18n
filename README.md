@@ -2,34 +2,38 @@
 
 玩家语言选择与可选的数据包翻译。使用 Bukkit 接口与按能力探测的 NMS 反射，兼容目标为 Minecraft Java 版 1.8–26.x；不把所有服务端分支或未来小版本视为已验证。
 
-[安装](#安装) · [命令与权限](#命令与权限) · [PlaceholderAPI](#placeholderapi) · [配置](#配置) · [兼容性说明](#兼容性说明) · [更新记录](UPDATELOG.md) · [MIT 许可证](LICENSE)
+[安装](#安装) · [命令与权限](#命令与权限) · [PlaceholderAPI](#placeholderapi) · [配置](#配置) · [兼容性说明](#兼容性说明) · [配置与术语指南](docs/configuration.md) · [贡献指南](CONTRIBUTING.md) · [更新记录](UPDATELOG.md) · [MIT 许可证](LICENSE)
 
 ## 元信息
 
-- 原作者：SmallGodGold(Xiaol789zxc)；维护：XueBaiXD
-- 版本：1.5.2
+| 原作者 | 维护 |
+| --- | --- |
+| [<img src="https://avatars.githubusercontent.com/u/133474289?s=96" width="48" alt="comicalpixel">](https://github.com/comicalpixel) | [<img src="https://avatars.githubusercontent.com/u/279242511?s=96" width="48" alt="XueBaiXD">](https://github.com/XueBaiXD) |
+| [SmallGodGold(Xiaol789zxc)](https://github.com/comicalpixel) | [XueBaiXD](https://github.com/XueBaiXD) |
+
+- 版本：1.5.3
 - 字节码：Java 8；运行时 JDK 由你的服务端决定，不是所有 MC 版本都能用 Java 8 启动。
 - 可选依赖：PacketEvents（按 2.14.0 API 编译，仅发包翻译与相关保护需要）；PlaceholderAPI（按 2.11.6 API 编译，仅占位符需要）。两个插件彼此独立。
 - 不依赖 ProtocolLib。cpi18n 运行时不下载任何依赖，也不读取、覆盖或清理旧版留下的依赖 jar。
-- 玩家语言存储：默认 `storage.type: memory`。玩家重连和 `/cpi18n reload` 会保留手选语言。停服、PlugMan 卸载或重载插件会清空内存偏好。需要跨重启保留时请配置 MySQL。客户端自动识别的结果不写入数据库。
+- 玩家语言存储：新服默认 `storage.type: file`，手选记录保存在 `plugins/cpi18n/player-locales/<UUID>.txt`，重启仍保留。已有配置中的 `memory`、`mysql` 继续生效。内存模式重连或执行 `/cpi18n reload` 不丢偏好，但卸载插件或停服后丢失；多服共享可用 MySQL。切换类型不会迁移旧记录，自动识别结果不持久化。
 
 ## 开源与下载
 
-自 1.5.2 起，cpi18n 以 [MIT 许可证](LICENSE) 开源：[GitHub 仓库](https://github.com/XueBaiXD/cpi18n) · [1.5.2 成品与校验值](https://github.com/XueBaiXD/cpi18n/releases/tag/v1.5.2) · [对应版本源码 ZIP](https://github.com/XueBaiXD/cpi18n/archive/refs/tags/v1.5.2.zip)。服主请下载 JAR；从源码构建请解压 ZIP，按下方[构建与检查](#构建与检查)操作。
+自 1.5.2 起，cpi18n 以 [MIT 许可证](LICENSE) 开源：[GitHub 仓库](https://github.com/XueBaiXD/cpi18n) · [1.5.3 成品与校验值](https://github.com/XueBaiXD/cpi18n/releases/tag/v1.5.3) · [对应版本源码 ZIP](https://github.com/XueBaiXD/cpi18n/archive/refs/tags/v1.5.3.zip)。服主请下载 JAR；从源码构建请解压 ZIP，按下方[构建与检查](#构建与检查)操作。
 
 使用或分发本项目代码时，请保留 SmallGodGold、XueBaiXD 的版权声明和 MIT 许可文本。第三方组件沿用各自的许可。Gson、OpenCC 词典数据和 MySQL Connector/J 的来源及许可见[第三方说明](src/main/resources/META-INF/cpi18n/THIRD-PARTY.txt)；JAR 内的 `META-INF/cpi18n/LICENSE` 是插件的 MIT 许可，根目录的 `LICENSE` 是 MySQL Connector/J 的许可文件。
 
 ## 功能
 
 - `/lang`、`/language` 打开语言选择界面
-- `/lang <language>` 直接切换自己的语言
+- `/lang <language>` 直接切换自己的语言，`/lang reset` 恢复自动识别
 - `/cpi18n` 显示管理帮助，不打开 GUI
 - 管理命令包括 `help`、`info`、`set`、`reload`、`terms`、`test`、`trace`、`stats`、`validate` 等
 - 支持语言包、离线词典、可选远程翻译和玩家语言持久化
 
 ## 安装
 
-1. 停服并备份原插件。将旧 cpi18n 移出 `plugins/`，再放入 `cpi18n-1.5.2.jar`。保留原有的 `plugins/cpi18n/` 数据目录。
+1. 停服并备份原插件。将旧 cpi18n 移出 `plugins/`，再放入 `cpi18n-1.5.3.jar`。保留原有的 `plugins/cpi18n/` 数据目录。
 2. 只需要帮助、语言选择或语言设置时，无需安装其他插件。需要翻译其他插件的数据包时，手动安装与服务器相容的 [PacketEvents](https://github.com/retrooper/packetevents/releases) Bukkit/Spigot 插件；需要变量时，手动安装 [PlaceholderAPI](https://github.com/PlaceholderAPI/PlaceholderAPI/releases)。开发期 Maven 依赖不等于可部署的服务端插件。
 3. 正常启动即可；不会在服务器根目录生成依赖缓存，不再需要“先下载、再重启”两次启动。仅在 cpi18n 自己的数据目录中生成或读取配置、语言、词典等文件。
 4. 旧版本可能已在 `plugins/` 放过 PacketEvents，升级不会帮你删除或覆盖它。若有同名插件多份，请先确认其他插件是否使用，再由服主手动处理。
@@ -40,6 +44,7 @@
 |---|---|---|
 | `/lang`、`/language` | 打开语言选择界面 | `cpi18n.use`（默认 true） |
 | `/lang <language>` | 设置自己的语言 | `cpi18n.use` |
+| `/lang reset` | 删除手选记录并重新识别客户端语言，识别失败用默认语言；不解除管理员锁定 | `cpi18n.use` |
 | `/cpi18n`、`/cpi18n help [页码]` | 按当前身份和权限分页，每页最多 7 条，默认显示第 1 页 | 无 |
 | `/cpi18n info` | 查看服务器默认语言等信息 | `cpi18n.info`（默认 op） |
 | `/cpi18n info <player/uuid>` | 在线显示当前生效语言；离线查询当前存储中的手选偏好，另列管理员锁定。无记录与读取失败分别提示，不用默认语言代替 | `cpi18n.info` |
@@ -51,7 +56,9 @@
 | `/cpi18n admin` | 玩家打开只读管理面板；按已有权限显示、分页并再次核对各入口权限 | `cpi18n.admin` + 对应查看权限 |
 | `/cpi18n terms check <词条>`、`search <关键词> [页码]` | 精确查询、跨词典和场景搜索；数字结尾的多词搜索可追加 `--page=1` | `cpi18n.terms` |
 | `/cpi18n terms conflicts [页码]`、`validate [页码]` | 词条覆盖、反向歧义，以及格式、重复键、场景和变量检查 | `cpi18n.terms` |
-| `/cpi18n stats` | 命中、跳过、缺译数、排队时间、本地平均耗时、远程平均和 P95、过期及退避 | `cpi18n.stats` |
+| `/cpi18n doctor` | 离线诊断依赖、配置、翻译状态；玩家执行时额外检查 NMS 能力 | `cpi18n.doctor` |
+| `/cpi18n benchmark [次数]` | 异步测量本地样例预览，默认 64 次，最多 256 次，预算 250 ms；不测网络或游戏帧率 | `cpi18n.benchmark` |
+| `/cpi18n stats` | 各场景首次查询的完整、部分、回退计数与命中率，以及队列、请求延迟和退避统计 | `cpi18n.stats` |
 | `/cpi18n missing list [页]`、`/cpi18n missing top` | 按频次分页或查看前 10 条缺译界面文本 | `cpi18n.missing` |
 | `/cpi18n missing ignore <ID>`、`/cpi18n missing clear` | 忽略一条，或清空已启用的缺译与预热统计（保留忽略记录） | `cpi18n.missing` + `cpi18n.missing.edit` |
 | `/cpi18n missing add <ID> <简体中文译文>` | 将无变量的英文界面原文加入全局增量词典，不覆盖已有增量词条 | 上述两项 + `cpi18n.terms` + `cpi18n.terms.edit` |
@@ -59,6 +66,7 @@
 | `/cpi18n terms` | 查看合并后的术语数量 | `cpi18n.terms` |
 | `/cpi18n terms list [页]`、`/cpi18n terms find <关键词> [页]` | 分页浏览或搜索增量词条，每页 7 条 | `cpi18n.terms` |
 | `/cpi18n terms add <原文> => <译文>`、`/cpi18n terms remove <原文>` | 添加、覆盖或移除增量词条 | `cpi18n.terms` + `cpi18n.terms.edit` |
+| `/cpi18n terms export` | 仅导出自定义增量词条到 `exports/terms-custom-*.yml`，拒绝敏感内容，不覆盖已有文件 | `cpi18n.terms` + `cpi18n.terms.export` |
 | `/cpi18n terms reload` | 从磁盘重读词典，不重载玩家存储 | `cpi18n.terms` + `cpi18n.terms.edit` |
 | `/cpi18n cache remove <语言> <原文>` | 删除该语言的匹配缓存，同一模板的不同数值会一起失效 | `cpi18n.cache` + `cpi18n.cache.clear` |
 
@@ -123,7 +131,7 @@ messages:
     set: "%prefix%&a语言已切换为 &f%name%&a。"
 ```
 
-升级时，未修改的 1.3.9、1.3.10、1.4.0 内置语言包及旧默认前缀会在内存中使用新配色，不重写原文件。改过的语言包保留原有配色；要采用新样式，可比照 JAR 中的 `lang/` 合并。旧语言包中的自定义文案优先，缺少的键会从对应的内置语言包补齐。沿用旧版的 `command.set` 等点号写法也可以。修改后执行 `/cpi18n reload`。
+升级时，未修改的 1.3.9、1.3.10、1.4.0 等旧版及 1.5.2 内置语言包及旧默认前缀会在内存中使用新配色，不重写原文件。改过的语言包保留原有配色；要采用新样式，可比照 JAR 中的 `lang/` 合并。旧语言包中的自定义文案优先，缺少的键会从对应的内置语言包补齐。沿用旧版的 `command.set` 等点号写法也可以。修改后执行 `/cpi18n reload`。
 
 ### 实时翻译和玩家名
 
@@ -138,8 +146,8 @@ messages:
 
 - `translation.recent-player-seconds` 控制离线名字保留时长（默认 600 秒，最多记录 1024 个，设为 0 不保留）。例如在线玩家名叫 `Diamond`，`You killed Diamond` 仍显示账号，而 `Diamond Sword`、`Purchase Diamond` 按物品语境翻译。显示菜单标题和计分板标题时可使用确定的本地词条；不会重命名计分板上的真实玩家。
 - `packets.items.multiline-lore` 默认开启。连续、同样式的叙述句可合并为一次查询，再按原宽估算换行；`packets.items.lore-width` 默认为 0（自动），也可设 1–160 列，汉字约占两列。属性、数值、特殊分隔和交互组件不跨行重排。长句无法安全重排时逐行仅查词典和已有缓存，不产生第二轮网络请求。关闭后逐行处理；两种模式均保留装饰、占位符和进度等动态片段，例如 `Durability: 128/500` 只译标签。
-- `packets.items.refresh-after-translation` 默认开启。容器仍打开、能确认窗口 ID 且光标为空时，合并同一玩家的成功回调，延迟 6 tick 刷新当前物品。不会重发旧物品数据。纯发包虚拟菜单或特殊容器若不兼容可关闭；不匹配的窗口、装备和普通背包留待下一次发包。
-- `translation.remote.max-requests-per-minute` 默认每分钟最多启动 120 个远程翻译任务，兼容参数重试仍算同一任务。失败按模板退避，连续网络错误、限流或鉴权失败时暂停请求，期间使用本地结果。`translation.remote.prewarm` 只接受服主指定的固定短句，启动或重载后最多处理 64 个语言与短句组合。不要把玩家数据填入此列表。
+- `packets.items.refresh-after-translation` 默认开启。容器仍打开、能确认窗口 ID 且光标为空时，合并同一玩家的成功回调，在译文就绪后等待 1–2 tick 合并刷新。窗口关闭、换页或物品已被替换时丢弃旧回调，不重发旧快照。此等待不包括远程服务耗时。纯发包虚拟菜单或特殊容器若不兼容可关闭；不匹配的窗口、装备和普通背包留待下一次发包。
+- `translation.remote.max-requests-per-minute` 默认每分钟最多启动 120 个远程翻译任务，兼容参数重试仍算同一任务。失败按模板退避，连续网络错误、限流或鉴权失败时暂停请求，期间使用本地结果。`translation.remote.prewarm` 只接受服主指定的固定短句，启动或重载后从前 256 条中按语言分批处理。不要把玩家数据填入此列表。
 - 默认 `hybrid` 会把需要远程翻译的文本交给配置的服务。插件尝试跳过聊天、敏感命令与凭据，遮盖账号、占位符、数值和术语；无法保证识别任意插件的私有消息格式。完全禁止外发请用 `translation.provider: dictionary`。
 
 ### 动态句式与场景词库
@@ -196,7 +204,7 @@ translation:
 
 - 设 `translation.missing.enabled: true` 后，插件只从窗口、物品和计分板中筛选适合记录的脱敏短句。不记录聊天、指令或 HUD；过长、疑似敏感或含技术标识的内容会跳过，并非所有漏译都会收集。后台查询尚未完成时不列为新缺译；确认失败后才计入，取消和过期不计失败，命中缓存、成功翻译或补词后复核并移出缺译榜，独立保留热度。默认最多 500 条、保留 14 天，可用 `max-entries`、`retention-days` 调整。
 - `/cpi18n missing top` 查看高频缺译。若 `#12` 是无变量英文 `Mystery Area`，可执行 `/cpi18n missing add 12 神秘区域`。`{#0}` 等动态值需写入 `translation.templates`，改用 `{0}` 或命名变量，不能作为固定术语添加。只适用于某个场景的词用 `context-terms`，不要加入全局词典。
-- `translation.auto-prewarm.enabled: true` 单独启用高频界面统计。默认保留频次较高的 100 条，出现至少 5 次才成为预热候选（`max-entries`、`min-occurrences`）。启动或重载后按语言和 `remote.apply-to` 复核，已有本地结果的不请求；每轮与手工列表共用 64 个组合上限，自动预热不超过每分钟请求预算的四分之一。不启用混合翻译就不会发起远程预热。
+- `translation.auto-prewarm.enabled: true` 单独启用高频界面统计。默认保留频次较高的 100 条，出现至少 5 次才成为预热候选（`max-entries`、`min-occurrences`）。启动、重载和运行期间每约 5 分钟按语言及启用场景复核，跳过已有本地结果。首轮交替处理手写短句与高频界面，每 tick 最多检查 4 项；每轮合计最多提交 64 项，且不超过每分钟请求预算的四分之一。限额低于 4 时不预热。不启用混合翻译就不会发起远程预热。
 - 两项在本地共用 `plugins/cpi18n/untranslated.yml`，每 5 分钟及重载、停服时保存。两项全部关闭时不读写该文件，不自动删除旧数据。筛选不能保证识别所有第三方自定义文本，涉及私密信息的界面请保持关闭。
 - `/cpi18n stats` 的本地均值统计非阻塞文本处理，排队均值是后台任务入队至出队的等待时间，本地、排队和远程 P95 各取最近最多 256 次。即时完整率按可翻译的非阻塞文本查询中当次即得到完整译文的比例估算；受保护和跳过的内容不参与。部分译文和原文回退分开统计。以上均为当前翻译服务的统计，不是客户端端到端延迟。
 
@@ -237,9 +245,9 @@ entries:
 
 英文匹配忽略大小写和连续空格，同一起点的词条优先匹配最长短语。`en` 用作反向译文，`zh_tw` 省略时从简体转换。自定义词优先于旧整句缓存和自动识别的专有名词；实际玩家名、账号字段、命令、链接和占位符仍受保护。发往远程的句子使用标记代替已命中的术语，本地还原时采用对应译文。
 
-1.5.2 内置 1516 条基础词条，另有 6 份可选模块共 629 条（部分键重叠）。主词典中识别为旧默认值的修订项，在加载时采用新译文，不回写磁盘。已有的不同译文和 `terms.custom.yml` 中的覆盖项仍然优先。
+1.5.3 内置 1516 条基础词条，另有 6 份可选模块共 629 条（部分键重叠）。主词典中识别为旧默认值的修订项，在加载时采用新译文，不回写磁盘。已有的不同译文和 `terms.custom.yml` 中的覆盖项仍然优先。
 
-升级可以保留 `temp.yml`。新写入的非聊天远程缓存带独立保存时间，旧版字符串记录参考文件修改时间；`storage.cache-days` 默认 30 天，0 表示不按时间过期。容量满时轮换最早写入的记录；聊天和离线词典的新结果只缓存在内存。旧文件中的原文按字面读取，包括句首、句末和连续的点。无法解析整个文件时，插件暂停写回并提示管理员。修复文件后执行 `/cpi18n reload` 可重新读取。
+升级可以保留 `temp.yml`。**旧版没有校验指纹的译文不会直接命中**，首次遇到未覆盖的句子可能需要重新请求。新版按条记录保存时间和指纹，复核翻译源、模型、场景、文本与相关本地译法，减少旧译文遮盖新词条的问题。`storage.cache-days` 默认 30 天，0 表示不按时间过期。容量满时轮换最早写入的记录；聊天和离线词典的新结果只缓存在内存。旧文件中的原文按字面读取，包括句首、句末和连续的点。无法解析整个文件时，插件暂停写回并提示管理员。修复文件后执行 `/cpi18n reload` 可重新读取。
 
 ### 持续显示与语言切换
 
@@ -248,9 +256,9 @@ entries:
 
 ## 构建与检查
 
-在工程根目录使用 JDK 21 和 Maven 3.9，执行 `mvn -B -U package`。依赖由 POM 解析，不需要 `libs/` 或本地服务端。输出为 `target/cpi18n-1.5.2.jar`；不要使用 `original-` 开头的中间文件。正式 JAR 包含私有命名空间的 Gson 和 MySQL 驱动，不包含 PacketEvents 或 PlaceholderAPI，不做混淆。
+在工程根目录使用 JDK 21 和 Maven 3.9，执行 `mvn -B -U package`。依赖由 POM 解析，不需要 `libs/` 或本地服务端。输出为 `target/cpi18n-1.5.3.jar`；不要使用 `original-` 开头的中间文件。正式 JAR 包含私有命名空间的 Gson 和 MySQL 驱动，不包含 PacketEvents 或 PlaceholderAPI，不做混淆。
 
-`.github/workflows/build.yml` 在 `main` 推送或手动触发时构建。可用 PowerShell 运行 `build-tools/tests/verify-translation.ps1` 做 Java 8/21 隔离源码测试，再用 [静态验收脚本](build-tools/verify/README.md) 的 `-ArchiveOnly` 模式核对 JAR 和资源。脚本的两个 JDK 路径可通过参数指定。静态验收不执行成品插件，不启动游戏或服务器，也无法证明实际服内延迟。
+`.github/workflows/build.yml` 在 `main` 推送、面向 `main` 的 PR 或手动触发时构建。回归范围包括词典、玩家名与术语、计分板、物品、窗口、NMS 反射、偏好存储和重载。可用 PowerShell 运行 `build-tools/tests/verify-translation.ps1` 做 Java 8/21 隔离源码测试，再用 [静态验收脚本](build-tools/verify/README.md) 的 `-ArchiveOnly` 模式核对 JAR 和资源。脚本的两个 JDK 路径可通过参数指定。静态验收不执行成品插件，不启动游戏或服务器，也无法证明实际服内延迟。
 
 ## 兼容性说明
 
@@ -268,4 +276,4 @@ entries:
 
 - `packets.enabled: false` 跳过整个 PacketEvents 注册；想禁用远程**翻译**，另设 `translation.provider: dictionary`。移除的是依赖下载，不是用户配置的翻译功能。
 - 不要在服务器运行中使用 Bukkit `/reload`；优先使用 `/cpi18n reload` 重读配置。安装、更换或升级依赖请完整停服重启。
-- MySQL 不可用时会回退到内存存储。
+- `/cpi18n reload` 先检查候选配置、语言包和词典，MySQL 在后台尝试连接。校验、缓存读取或存储切换失败时保留原服务，请按日志修复后重试。启动时数据库不可用则临时使用内存；恢复后重载不会自动迁移这段时间的临时选择。MySQL 使用四条按 UUID 分配的顺序队列，每条最多复用一条连接。

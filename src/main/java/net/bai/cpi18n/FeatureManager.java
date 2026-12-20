@@ -83,6 +83,45 @@ public final class FeatureManager {
         return locks;
     }
 
+    /** Prepare both editable safety lists without changing the ones seen by live players. */
+    public synchronized SafetyLists stageSafetyLists(boolean reloadLocks) throws IOException {
+        YamlConfiguration lockConfig = reloadLocks ? readEditable(lockFile) : null;
+        YamlConfiguration words = readEditable(protectedFile);
+        if ((reloadLocks && lockConfig == null) || words == null) throw new IOException("语言锁定或保护词文件无效");
+        if (reloadLocks && lockConfig.isConfigurationSection("players")) {
+            ConfigurationSection section = lockConfig.getConfigurationSection("players");
+            for (String key : section.getKeys(false)) {
+                if (!UUID.fromString(key).toString().equalsIgnoreCase(key) || !section.isString(key)
+                        || !section.getString(key).matches("[a-zA-Z0-9_-]{1,64}")) {
+                    throw new IOException("语言锁定记录无效");
+                }
+            }
+        }
+        if (words.isList("words")) {
+            for (Object word : words.getList("words")) {
+                if (!(word instanceof String) || ((String) word).trim().isEmpty()) {
+                    throw new IOException("保护词无效");
+                }
+            }
+        }
+        return new SafetyLists(reloadLocks ? lockSnapshot(lockConfig) : null, words.getStringList("words"));
+    }
+
+    public final class SafetyLists {
+        private final Map<UUID, String> stagedLocks;
+        public final Set<String> protectedWords;
+
+        private SafetyLists(Map<UUID, String> stagedLocks, List<String> words) {
+            this.stagedLocks = stagedLocks;
+            this.protectedWords = Collections.unmodifiableSet(new LinkedHashSet<>(words));
+        }
+
+        public void apply() {
+            if (stagedLocks != null) locks = stagedLocks;
+            lastProtected = protectedWords;
+        }
+    }
+
     public synchronized void reloadLocks() {
         YamlConfiguration yaml = readEditable(lockFile);
         if (yaml != null) locks = lockSnapshot(yaml);
@@ -586,6 +625,7 @@ public final class FeatureManager {
         }
     }
 
+
     public synchronized Set<String> readProtectedWords() {
         YamlConfiguration yaml = readEditable(protectedFile);
         if (yaml != null) lastProtected = Collections.unmodifiableSet(new LinkedHashSet<>(yaml.getStringList("words")));
@@ -687,7 +727,7 @@ public final class FeatureManager {
             }
             return yaml;
         } catch (Exception error) {
-            plugin.getLogger().warning("读取 " + file.getName() + " 失败，保留原文件和上次有效配置：" + error.getMessage());
+            plugin.getLogger().warning("读取 " + file.getName() + " 失败，保留原文件和上次有效配置：" + error.getClass().getSimpleName());
             return null;
         }
     }

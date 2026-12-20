@@ -4,6 +4,7 @@ import cn.comicalpixel.cpi18n.Cpi18n;
 import cn.comicalpixel.cpi18n.lang.LanguageManager;
 import cn.comicalpixel.cpi18n.translate.RemoteTranslator;
 import cn.comicalpixel.cpi18n.translate.TranslationService;
+import net.bai.cpi18n.FeatureManager.TermLayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -23,7 +24,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** One local validation pass. Never echo configuration values, parser errors or credentials. */
-final class ConfigValidator {
+public final class ConfigValidator {
     // Match GameTemplates: single digits or case-sensitive names, never internal {#n} markers.
     private static final Pattern SLOT = Pattern.compile("\\{([0-9]|[a-zA-Z][a-zA-Z0-9_]{0,31})\\}");
     private final Cpi18n plugin;
@@ -39,10 +40,15 @@ final class ConfigValidator {
         this.sender = sender;
     }
 
+    /** Validate the candidate on the calling thread, independently of the currently running service. */
+    public static void checkReload(Cpi18n plugin) {
+        new ConfigValidator(plugin, null, null).validate();
+    }
+
     void validate() {
         languages();
         range("gui.rows", 1, 6);
-        choice("storage.type", "memory", "mysql");
+        choice("storage.type", "file", "mysql", "memory");
         range("storage.cache-size", 1000, Integer.MAX_VALUE);
         range("storage.cache-days", 0, Integer.MAX_VALUE);
         for (String path : Arrays.asList("translation.missing", "translation.auto-prewarm", "translation.overlay-expiration")) {
@@ -50,7 +56,11 @@ final class ConfigValidator {
         }
         for (String path : Arrays.asList("translation.enabled", "translation.remote.enabled", "translation.missing.enabled",
                 "translation.auto-prewarm.enabled", "packets.enabled", "packets.items.refresh-after-translation",
-                "packets.items.multiline-lore", "packets.scoreboard.auto-short", "packets.tab", "packets.bossbar", "packets.entity-name")) {
+                "packets.items.multiline-lore", "packets.scoreboard.auto-short", "packets.tab", "packets.bossbar", "packets.entity-name",
+                "packets.chat.enabled", "packets.chat.actionbar", "packets.title", "packets.subtitle", "packets.open-window",
+                "packets.items.window", "packets.items.set-slot", "packets.items.equipment", "packets.scoreboard.objective",
+                "packets.scoreboard.team", "packets.scoreboard.score", "translation.skip-if-target-script",
+                "compat.validate-window-click", "compat.retain-custom-payload", "debug", "gui.filler")) {
             if (config.contains(path) && !config.isBoolean(path)) error("boolean", "path", path);
         }
         choice("translation.server-profile", "general", "prison", "bedwars", "skywars", "survival", "custom");
@@ -78,26 +88,43 @@ final class ConfigValidator {
         stringList("translation.protected-chat-prefixes");
         stringList("translation.dictionary.modules", "prison", "bedwars", "skywars", "economy", "pvp", "enchantments");
         String endpoint = "translation.remote.api-base";
-        if (config.contains(endpoint) && !httpEndpoint(config.getString(endpoint))) error("endpoint");
-        if (!validShortTerms()) error("short-terms");
-        if (!validTemplates()) error("templates");
-        if (!validContextTerms()) error("context-terms");
-        try {
-            if (!plugin.getFeatureManager().validModules()) error("dictionary");
-            else if (plugin.getFeatureManager().loadEffectiveTerms().getKeys(false).isEmpty()) error("empty-dictionary");
-        } catch (Exception invalidDictionary) {
-            error("dictionary");
-        }
+        if (config.contains(endpoint) && !httpEndpoint(config.getString(endpoint))) error("endpoint", "path", endpoint);
+        if (!validShortTerms()) error("short-terms", "path", "packets.scoreboard.short-terms");
+        if (!validTemplates()) error("templates", "path", "translation.templates");
+        if (!validContextTerms()) error("context-terms", "path", "translation.context-terms");
+        dictionary();
+        if (messages == null) return;
         TranslationService service = plugin.getTranslationService();
         if (service != null && service.hasCacheWarning()) error("cache");
         messages.send(sender, valid ? "validate.passed" : "validate.failed");
+    }
+
+    private void dictionary() {
+        // loadEffectiveTerms/validModules can extract missing modules. A check must not change the disk.
+        List<TermLayer> layers;
+        try {
+            layers = plugin.getFeatureManager().inspectTermLayers(false);
+        } catch (RuntimeException invalidDictionary) {
+            error("dictionary", "path", "translation.dictionary");
+            return;
+        }
+        boolean populated = false;
+        for (TermLayer layer : layers) {
+            if (layer.unreadable || !layer.invalid.isEmpty()) {
+                error("dictionary", "path", "translation.dictionary");
+                return;
+            }
+            if (layer.replaceBase) populated = false;
+            populated |= !layer.rows.isEmpty();
+        }
+        if (!populated) error("empty-dictionary", "path", "translation.dictionary");
     }
 
     private void languages() {
         Object configured = config.get("languages");
         List<?> codes = configured instanceof List ? (List<?>) configured : null;
         if (codes == null || codes.isEmpty()) {
-            error("languages");
+            error("languages", "path", "languages");
             return;
         }
         Set<String> enabled = new HashSet<>();
@@ -105,17 +132,21 @@ final class ConfigValidator {
             Object raw = codes.get(i);
             String code = raw instanceof String ? LanguageManager.normalize((String) raw) : "";
             if (!code.matches("[a-z0-9]+(?:_[a-z0-9]+)*") || !enabled.add(code)) {
-                error("language-entry", "number", String.valueOf(i + 1));
+                error("language-entry", "path", "languages", "number", String.valueOf(i + 1));
                 continue;
             }
             // A pack can have been edited or removed since the last successful reload.
             File file = new File(plugin.getDataFolder(), "lang/" + code + ".yml");
+            boolean validPack;
             try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
                 YamlConfiguration pack = new YamlConfiguration();
                 pack.load(reader);
-                if (!plugin.getLanguageManager().hasLocale(code) || pack.getKeys(false).isEmpty()) error("pack", "locale", code);
+                validPack = !pack.getKeys(false).isEmpty();
             } catch (Exception invalidPack) {
-                error("pack", "locale", code);
+                validPack = false;
+            }
+            if (!validPack || messages != null && !plugin.getLanguageManager().hasLocale(code)) {
+                error("pack", "path", "languages", "locale", code);
             }
         }
         for (String path : Arrays.asList("default-locale", "source-locale")) {
@@ -126,7 +157,7 @@ final class ConfigValidator {
     private void range(String path, int min, int max) {
         if (!config.contains(path)) return; // Older installations use the service defaults.
         if (config.isInt(path) && config.getInt(path) >= min && config.getInt(path) <= max) return;
-        if ("gui.rows".equals(path)) error("rows");
+        if ("gui.rows".equals(path)) error("rows", "path", path);
         else if (max == Integer.MAX_VALUE) error("minimum", "path", path, "min", String.valueOf(min));
         else error("range", "path", path, "min", String.valueOf(min), "max", String.valueOf(max));
     }
@@ -154,7 +185,7 @@ final class ConfigValidator {
             }
             String value = (String) item;
             if ("translation.remote.prewarm".equals(path) && (value.length() > 300 || RemoteTranslator.isSensitive(value))) {
-                error("prewarm");
+                error("prewarm", "path", path);
                 return;
             }
             if (choices.length > 0 && !Arrays.asList(choices).contains(value.trim().toLowerCase(Locale.ROOT))) {
@@ -263,6 +294,11 @@ final class ConfigValidator {
     }
 
     private void error(String key, String... placeholders) {
+        if (messages == null) {
+            // Only the fixed configuration path may leave this validator. Never include a value or parser cause.
+            String path = placeholders.length >= 2 && "path".equals(placeholders[0]) ? " " + placeholders[1] : "";
+            throw new IllegalArgumentException("validate." + key + path);
+        }
         valid = false;
         messages.send(sender, "validate." + key, placeholders);
     }

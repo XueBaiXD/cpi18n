@@ -255,6 +255,52 @@ public final class BoardCases {
         }
     }
 
+    private static void liveRows() {
+        List<String> calls = new ArrayList<>();
+        Function<String,String> zh = key -> {
+            calls.add(key);
+            return key.replace("Balance", "余额").replace("Rankup", "晋级");
+        };
+        equal("&#00CCFF余额: §6-$1,250.50M§r", MODERN.display("&#00CCFFBalance: §6-$1,250.50M§r", zh));
+        equal("§b晋级 §aIII§8II §f62.5%", MODERN.display("§bRankup §aIII§8II §f62.5%", zh));
+        equal("§b余额: %vault_eco_balance%§x", MODERN.display("§bBalance: %vault_eco_balance%§x", zh));
+        equal(Arrays.asList("Balance:", "Rankup", "Balance:"), calls);
+        for (String values : Arrays.asList("§6$2.1B", "§aIII§8II §f62.5%", "§f1h 25m 30s", "§f250ms", "§b%player_name%")) {
+            equal(values, MODERN.display(values, NEVER));
+        }
+        String old = "Coins 12§8|§fLevel 3";
+        equal(old, MODERN.display(old, s -> "金币§8|§f12 等级 3")); // same digits moved to the wrong colour
+        equal("Balance: $1.2M", MODERN.display("Balance: $1.2M", s -> "余额: $1.2K"));
+        equal("Cost: −50%", MODERN.display("Cost: −50%", s -> "价格: 50%"));
+
+        Function<String,String> compact = ScoreboardLayout.withStrategy(
+                s -> s.replace("经验", "Experience"), "en_us", Strategy.COMPACT, true);
+        for (String suffix : Arrays.asList(" §aBoost", "  Booster", " §r_42", " §b2nd", " §aGuild", ": //site")) {
+            equal("Experience" + suffix, compact.apply("经验" + suffix));
+        }
+        equal("XP §a42", compact.apply("经验 §a42"));
+        row("Player: §f", "Experience", OLD.team("Player: §f", "经验", true, compact));
+        row("Player: ", "§bExperience", MODERN.team("Player: ", "§b经验", true, compact));
+        String styled = "{\"text\":\"经验\",\"color\":\"#00ccff\",\"bold\":true,\"font\":\"custom:ui\","
+                + "\"extra\":[{\"text\":\" Boost\",\"italic\":true},{\"text\":\"  42\",\"color\":\"red\"}]}";
+        equal(styled.replace("经验", "Experience"), ScoreboardLayout.component(styled, compact));
+        String cost = "{\"text\":\"Cost: 2,500.00\",\"color\":\"gold\"}";
+        equal(cost, ScoreboardLayout.component(cost, value -> "价格: 25.00"));
+        MemoryConfiguration config = new MemoryConfiguration();
+        config.set("zh_cn.Balance", "余额");
+        config.set("zh_cn.Bad", "§a§l");
+        config.set("en_us.经验", "Experience");
+        BoardLabels labels = new BoardLabels(config);
+        equal(null, labels.match("Balance: //example.com", "zh_cn"));
+        equal(null, labels.match("Bad: 12", "zh_cn"));
+        for (Strategy strategy : Strategy.values()) {
+            Function<String,String> manual = ScoreboardLayout.withStrategy(NEVER, "en_us", strategy, true,
+                    key -> labels.match(key, "en_us"));
+            equal("§bExperience: §f12", MODERN.display("§b经验: §f12", manual));
+            equal("§b经验: §f12", ScoreboardLayout.fit("§b经验: §f12", 12, manual));
+        }
+    }
+
     private static void styles() {
         Function<String, String> translate = ScoreboardLayout.compact(s -> s.replace("值", "Experience"), "en_us");
         String styled = "§a§a§l§l值";
@@ -284,6 +330,7 @@ public final class BoardCases {
         automaticTeams();
         strategies();
         originalOnOverflow();
+        liveRows();
         styles();
         System.out.println("PASS scoreboard spacing / progress / lookups / boundaries / UTF-16 budgets");
     }

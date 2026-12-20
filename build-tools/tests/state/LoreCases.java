@@ -217,6 +217,9 @@ public final class LoreCases {
         equal(json(mixed.replace("Price", "价格").replace("Coins", "金币")), json(rendered));
         String args = "[\"Use /warp \", {\"text\":\"shop\"}, \" to travel\"]";
         separate(Collections.singletonList(args), "Use", "to travel");
+        separate(Collections.singletonList("[\"Use /home \", {\"text\":\"Diamond\"}, \" for travel\"]"), "Use", "for travel");
+        // A private command suppresses lookups on the entire line, even the preceding help label.
+        separate(Collections.singletonList("[\"Use /msg \", {\"text\":\"Diamond\"}, \" to travel\"]"));
         List<String> fallback = LoreLayout.translate(Arrays.asList(left, right), s -> s, 12,
                 s -> s.equals(a) ? "使用钥匙" : null);
         equal(json(left.replace(a, "使用钥匙")), json(fallback.get(0)));
@@ -243,6 +246,43 @@ public final class LoreCases {
         unchanged(full, once(full, KEY, "一二三四五六七八九十甲乙丙丁戊己", 8));
     }
 
+    private static void shopItems() {
+        List<String> source = Arrays.asList(
+                "§7Price:§e$1,234.50§6M§r",
+                "§7Durability: §a125§8/§b500 §fRemaining",
+                "§7Owner: §bMine§aCrafter42",
+                "§7Cooldown: §e250§7ms  §8|  §fTime: §a1§7h §b05§7m",
+                "§7Item: §fminecraft:diamond_sword",
+                "§a§lPurchase§r", "§7Price:500", "§7Price: §e1.5T");
+        List<String> expected = Arrays.asList(
+                "§7价格:§e$1,234.50§6M§r",
+                "§7耐久: §a125§8/§b500 §f剩余",
+                "§7拥有者: §bMine§aCrafter42",
+                "§7冷却: §e250§7ms  §8|  §f时间: §a1§7h §b05§7m",
+                "§7物品: §fminecraft:diamond_sword",
+                "§a§l购买§r", "§7价格:500", "§7价格: §e1.5T");
+        List<String> keys = Arrays.asList("Price", "Durability", "Remaining", "Owner", "Cooldown", "Time", "Item", "Purchase");
+        List<String> words = Arrays.asList("价格", "耐久", "剩余", "拥有者", "冷却", "时间", "物品", "购买");
+        Function<String,String> lookup = key -> {
+            if (!keys.contains(key)) throw new AssertionError("unexpected fragment " + key);
+            return words.get(keys.indexOf(key));
+        };
+        equal(expected, LoreLayout.translateLines(source, lookup));
+        equal(expected, LoreLayout.translate(source, lookup, 8));
+        List<String> fixed = Arrays.asList("§a1.5§6M", "§e15§7ms", "§fMine§bCrafter42", "§bplayer_01", "§7%user_§aname%");
+        unchanged(fixed, LoreLayout.translateLines(fixed, NEVER));
+
+        List<String> prompt = Collections.singletonList("§7Click to §aPurchase");
+        unchanged(prompt, LoreLayout.translateLines(prompt, key -> "§a点击购买")); // lost first colour range
+        List<String> calls = new ArrayList<>();
+        equal(Collections.singletonList("§7点击 §a购买"), LoreLayout.translate(prompt, key -> {
+            calls.add(key);
+            return "点击购买"; // a bad whole-sentence translation must not flatten the highlights
+        }, 12, key -> "Click to".equals(key) ? "点击" : lookup.apply(key)));
+        equal(Collections.singletonList("Click to §aPurchase"), calls);
+        separate(Arrays.asList("Buy this item for", "the current price."), "Buy this item for", "the current price.");
+    }
+
     public static void main(String[] args) {
         prose();
         barriers();
@@ -250,6 +290,7 @@ public final class LoreCases {
         fragments();
         localFallback();
         failures();
+        shopItems();
         System.out.println("PASS lore prose / style barriers / JSON interactions / widths / lookup budgets");
     }
 }

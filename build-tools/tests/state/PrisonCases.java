@@ -139,6 +139,12 @@ public final class PrisonCases {
     }
 
     private static void examples(GameTemplates game) {
+        eq("你已达到转生{#0}级!", game.render("You have prestiged to level {#0}!", "zh_cn"));
+        eq("{#0}已達到轉生{#1}級", game.render("{#0} just prestiged to Prestige {#1}", "zh-TW"));
+        eq("你不能在这里挖矿", game.render("You can't mine here", "zh_cn"));
+        eq("Mine {#0} will reset in {#1} minutes!", game.render("礦區{#0}將在{#1}分鐘後重置!", "en_us"));
+        eq("Your private mine will reset in {#0} seconds", game.render("你的私人矿区将在{#0}秒后重置", "en_gb"));
+        eq(null, game.render("You have not prestiged to level {#0}", "zh_cn"));
         eq("你已晋级至B!", game.render("You have successfully ranked up to B!", "zh_cn"));
         eq("你已從§aA§r晉級至§bB§r!", game.render("You ranked up from §aA§r to §bB§r!", "zh_tw"));
         eq("你已晋级至{#0}C", game.render("You ranked up to {#0} C", "zh_cn"));

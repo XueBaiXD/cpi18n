@@ -120,9 +120,12 @@ public final class RemoteCases {
         int calls = HTTP.opened;
         for (String input : new String[]{"/login hunter", "Please /L secret", "§a/authme:register abc abc",
                 "x /ch§bangepassword old new", "/msg Steve private", "/reg", "/2fa 123456", "Your password is hunter", "pa&bssword: hunter",
-                "token greed1234", "Access Token Greed", "pwd=secret", "Bearer abcdefg", "sk-0123456789abcd", "API-Key: hidden", "access_token=hidden",
+                "token greed1234", "Access Token Greed", "pwd=secret", "Bearer abcdefg", "sk-0123456789abcd", "API-Key: <redacted>", "access_token=<redacted>",
                 "Secret key: abc", "Verification code 492038", "OTP: 3910", "密码：示例", "密碼為 abc", "密钥=example",
-                "您的验证码是 234567", "驗證碼 123456", "pa\u200bssword=example"}) {
+                "您的验证码是 234567", "驗證碼 123456", "pa\u200bssword=example",
+                "/essentials:reply private", "Click /minecraft:tell Gold private", "/e§bmsg Gold private",
+                "[Party] [VIP] Gold: private", "[Gold ➜ me] private", "Guild > ~Gold: private",
+                "From [VIP] Gold: private", "【私聊】小白：内容", "/g chat private"}) {
             check(RemoteTranslator.isSensitive(input), "credential not detected: " + input);
             equal(null, translate(input, "不应发送"));
         }
@@ -131,6 +134,10 @@ public final class RemoteCases {
             check(!RemoteTranslator.isSensitive(label), "unrelated UI filtered: " + label);
         }
         equal(null, translate("Do not send " + KEY, "不应发送"));
+        for (String input : new String[]{"Guild: Gold Shop", "Team Name: Diamond", "Player: Apple", "昵称：黄金",
+                "Pet name: Apple", "You named your sword Gold", "/sethome Gold", "/warp Diamond"}) {
+            equal(null, translate(input, "不应发送"));
+        }
         equal(null, translate(repeat('a', 601), "截断"));
         equal(calls, HTTP.opened);
     }
@@ -153,6 +160,19 @@ public final class RemoteCases {
         equal("译文", translate("Hello", "<think>hidden</think>\n“译文”"));
         HTTP.response = completion("Join {0}");
         equal("Join {#0}", REMOTE.translate("加入 {#0}", "zh_cn", "en_us"));
+        HTTP.response = completion("Mine {0} blocks");
+        equal("Mine 三千 blocks", REMOTE.translate("挖掘三千个方块", "zh_cn", "en_us"));
+        check(HTTP.prompt().endsWith("\n\n挖掘{0}个方块"), "Han count leaked");
+        equal("进度 2.5万", translate("Progress 2.5万", "进度 {0}"));
+        equal("点击 /guild invite Gold", translate("Click /guild invite Gold", "点击 {0}"));
+        check(HTTP.prompt().endsWith("\n\nClick {0}") && !HTTP.prompt().contains("Gold"), "command argument leaked");
+        HTTP.response = completion("转生 {0}");
+        equal("转生 {#0}", REMOTE.translate("Prestige {#0}", "en_us", "zh_cn", "prison", "scoreboard"));
+        check(HTTP.prompt().contains("矿区") && HTTP.prompt().contains("转生") && HTTP.prompt().contains("计分板"),
+                "missing mode/scene guidance");
+        HTTP.response = completion("译文");
+        equal("译文", REMOTE.translate("Unknown phrase", "en_us", "zh_cn", PRIVATE, PRIVATE));
+        check(!HTTP.prompt().contains(PRIVATE), "untrusted context in prompt");
     }
 
     private static void invalidReplies() throws Exception {

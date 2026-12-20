@@ -38,6 +38,7 @@ import com.github.retrooper.packetevents.protocol.score.ScoreFormat;
 import com.github.retrooper.packetevents.protocol.util.LegacyComponent;
 import com.github.retrooper.packetevents.util.adventure.AdventureSerializer;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCloseWindow;
 import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.netty.buffer.ByteBufHelper;
 import net.bai.cpi18n.compat.BoardLabels;
@@ -173,6 +174,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
     private static final class ObjectiveState {
         private final String name;
         private final String display;
+        private String sent;
         private final WrapperPlayServerScoreboardObjective.RenderType renderType;
 
         private final ScoreFormat format;
@@ -180,7 +182,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
         private ObjectiveState(String name, String display, WrapperPlayServerScoreboardObjective.RenderType renderType, ScoreFormat format) {
             this.format = format;
             this.name = name;
-            this.display = display;
+            this.display = this.sent = display;
             this.renderType = renderType;
         }
     }
@@ -195,6 +197,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
         private final NamedTextColor color;
         private final WrapperPlayServerTeams.OptionData optionData;
         private final List<String> rawPlayers;
+        private String[] sent;
 
         private TeamState(String name, String display, String prefix, String suffix,
                           WrapperPlayServerTeams.NameTagVisibility visibility,
@@ -211,6 +214,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
             this.color = color;
             this.optionData = optionData;
             this.rawPlayers = rawPlayers;
+            this.sent = new String[]{display, prefix, suffix};
         }
     }
 
@@ -334,6 +338,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
                 new PacketListenerAbstract(PacketListenerPriority.NORMAL) {
                     @Override
                     public void onPacketSend(PacketSendEvent event) {
+                        if (plugin.getTranslationService() != translationService) return;
                         if (event.isCancelled()) return;
                         PacketWrapper<?> previous = event.getLastUsedWrapper();
                         try {
@@ -350,10 +355,17 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
                     new PacketListenerAbstract(PacketListenerPriority.LOWEST) {
                         @Override
                         public void onPacketReceive(PacketReceiveEvent event) {
+                            if (plugin.getTranslationService() != translationService) return;
                             try {
-                                if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-                                    // Invalidate only. Never inspect, cancel or rewrite the inbound close.
-                                    windowClosed(event.getPlayer());
+                                if (!event.isCancelled() && event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
+                                    PacketWrapper<?> previous = event.getLastUsedWrapper();
+                                    int index = ByteBufHelper.readerIndex(event.getByteBuf());
+                                    try {
+                                        windowClosed(event.getPlayer(), new WrapperPlayClientCloseWindow(event).getWindowId());
+                                    } finally {
+                                        event.setLastUsedWrapper(previous);
+                                        ByteBufHelper.readerIndex(event.getByteBuf(), index);
+                                    }
                                 }
                                 if (retainCustomPayload) retainIncomingPayload(event);
                                 if (validateWindowClick) rejectOutOfRangeClick(event);
@@ -438,12 +450,20 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
             Object recipient = event.getPlayer();
             if (recipient instanceof Player) forget(((Player) recipient).getUniqueId());
             return;
-        } else if (type == PacketType.Play.Server.CLOSE_WINDOW || type == PacketType.Play.Server.RESPAWN) {
+        } else if (type == PacketType.Play.Server.CLOSE_WINDOW) {
+            try { windowClosed(event.getPlayer(), new WrapperPlayServerCloseWindow(event).getWindowId()); }
+            finally { event.setLastUsedWrapper(previous); }
+            return;
+        } else if (type == PacketType.Play.Server.RESPAWN) {
             Object recipient = event.getPlayer();
-            windowClosed(recipient);
-            if (type == PacketType.Play.Server.RESPAWN && recipient instanceof Player) {
+            if (recipient instanceof Player) {
                 PlayerUiState state = uiStates.get(((Player) recipient).getUniqueId());
-                if (state != null) state.displays.clearEntities();
+                if (state != null) {
+                    state.window.reset(0);
+                    state.displays.clearEntities();
+                    invalidateTitleOverlays((Player) recipient);
+                    bumpSequence((Player) recipient, OVERLAY_ACTION_BAR);
+                }
             }
             return;
         } else if (type == PacketType.Play.Server.OPEN_HORSE_WINDOW) {
@@ -607,15 +627,29 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
                 }
             } else if (type == PacketType.Play.Server.WINDOW_ITEMS) {
                 WrapperPlayServerWindowItems items = new WrapperPlayServerWindowItems(event);
-                changed = handleWindowItems(items, inventoryLocalizer(player, targetLocale, items.getWindowId(), localizer), targetLocale);
+                ItemLookup lookup = new ItemLookup(player, targetLocale, localizer, items.getWindowId(), -1);
+                try (TranslationService.Scope viewing = lookup.viewing()) {
+                    List<ItemStack> contents = items.getItems();
+                    if (contents != null) {
+                        int index = 0;
+                        for (ItemStack item : contents) {
+                            lookup.slot = index++;
+                            changed |= translateItem(items, item, lookup, targetLocale);
+                        }
+                    }
+                }
             } else if (type == PacketType.Play.Server.SET_SLOT) {
                 WrapperPlayServerSetSlot slot = new WrapperPlayServerSetSlot(event);
-                changed = handleSetSlot(slot, inventoryLocalizer(player, targetLocale, slot.getWindowId(), localizer), targetLocale);
+                ItemLookup lookup = new ItemLookup(player, targetLocale, localizer, slot.getWindowId(),
+                        slot.getSlot() < 0 ? -2 : slot.getSlot());
+                try (TranslationService.Scope viewing = lookup.viewing()) {
+                    changed = translateItem(slot, slot.getItem(), lookup, targetLocale);
+                }
             } else if (type == PacketType.Play.Server.ENTITY_EQUIPMENT) {
-                changed = handleEquipment(new WrapperPlayServerEntityEquipment(event), localizer, targetLocale);
+                changed = handleEquipment(new WrapperPlayServerEntityEquipment(event), new ItemLookup(localizer), targetLocale);
             } else if (type == PacketType.Play.Server.SCOREBOARD_OBJECTIVE) {
                 changed = handleScoreboardObjective(new WrapperPlayServerScoreboardObjective(event),
-                        titleLocalizer(targetLocale, boardLocalizer(player, targetLocale)), player);
+                        boardLocalizer(player, state(player), targetLocale, remoteScoreboard, true), player);
             } else if (type == PacketType.Play.Server.UPDATE_SCORE) {
                 WrapperPlayServerUpdateScore score = new WrapperPlayServerUpdateScore(event);
                 Function<String, String> board = boardLocalizer(player, targetLocale);
@@ -660,13 +694,19 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
             synchronized (state) {
                 PlayerUiState copy = new PlayerUiState();
                 copy.board = state.board;
-                copy.objectives.putAll(state.objectives);
+                for (ObjectiveState original : state.objectives.values()) {
+                    ObjectiveState objective = new ObjectiveState(original.name, original.display, original.renderType, original.format);
+                    objective.sent = original.sent;
+                    copy.objectives.put(objective.name, objective);
+                }
                 copy.scores.putAll(state.scores);
                 copy.window.reset(state.window.window());
                 copy.displays = state.displays.snapshot(true, true, true);
                 for (TeamState team : state.teams.values()) {
-                    copy.teams.put(team.name, new TeamState(team.name, team.display, team.prefix, team.suffix,
-                            team.visibility, team.collision, team.color, team.optionData, new ArrayList<>(team.rawPlayers)));
+                    TeamState next = new TeamState(team.name, team.display, team.prefix, team.suffix,
+                            team.visibility, team.collision, team.color, team.optionData, new ArrayList<>(team.rawPlayers));
+                    next.sent = team.sent.clone();
+                    copy.teams.put(team.name, next);
                 }
                 snapshot.players.put(id, copy);
             }
@@ -966,10 +1006,10 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
         CompletableFuture<Void> ready = pendingTranslations(message, locale, false, persist, jobs);
         if (ready == null || overlayLifetime[kind] == 0) return;
         ready.thenRun(() -> {
-            if (System.nanoTime() - deadline >= 0 || deferredExecutor.isShutdown() || uiStates.get(id) != session
+            if (System.nanoTime() - deadline >= 0 || !active(id, session)
                     || currentSequence(player, kind) != sequence || jobs.stream().noneMatch(TranslationService::hasNewResult)) return;
             Bukkit.getScheduler().runTask(plugin, () -> {
-                if (deferredExecutor.isShutdown() || uiStates.get(id) != session || !player.isOnline()
+                if (!active(id, session) || !player.isOnline()
                         || System.nanoTime() - deadline >= 0 || currentSequence(player, kind) != sequence
                         || !locale.equals(languageManager.getPlayerLocale(id))) return;
                 try (TranslationService.Scope ignored = translationService.scope(id, HUD[kind])) {
@@ -978,7 +1018,15 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
                     if (kind == OVERLAY_SUBTITLE) {
                         translated = TextComponents.limitSubtitle(translated, LIMIT_SUBTITLE_SOFT, LIMIT_SUBTITLE_HARD);
                     }
-                    PacketEvents.getAPI().getPlayerManager().sendPacketSilently(player, packet.apply(serializer.fromJson(translated)));
+                    User user = PacketEvents.getAPI().getPlayerManager().getUser(player);
+                    if (user == null || user.getChannel() == null) return;
+                    PacketWrapper<?> update = packet.apply(serializer.fromJson(translated));
+                    ChannelHelper.runInEventLoop(user.getChannel(), () -> {
+                        if (!active(id, session) || !ChannelHelper.isOpen(user.getChannel())
+                                || user.getEncoderState() != ConnectionState.PLAY || System.nanoTime() - deadline >= 0
+                                || currentSequence(player, kind) != sequence || !locale.equals(languageManager.getPlayerLocale(id))) return;
+                        user.sendPacketSilently(update);
+                    });
                 } catch (RuntimeException | LinkageError error) {
                     if (debug) plugin.getLogger().warning("HUD 翻译更新失败: " + error);
                 }
@@ -1063,10 +1111,15 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
         return false;
     }
 
-    private void windowClosed(Object recipient) {
+    private void windowClosed(Object recipient, int window) {
         if (!(recipient instanceof Player)) return;
         PlayerUiState session = uiStates.get(((Player) recipient).getUniqueId());
-        if (session != null) session.window.reset(0);
+        if (session != null) session.window.closeWindow(window);
+    }
+
+    private boolean active(UUID id, PlayerUiState session) {
+        return plugin.getTranslationService() == translationService && !deferredExecutor.isShutdown()
+                && uiStates.get(id) == session;
     }
 
     private void refreshInventory(Player player, PlayerUiState session) {
@@ -1079,12 +1132,12 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
         if (!session.window.begin(ticket, remote)) return;
         try {
             UUID id = player.getUniqueId();
-            if (deferredExecutor.isShutdown() || uiStates.get(id) != session || !player.isOnline()
+            if (!active(id, session) || !player.isOnline()
                     || !ticket.locale.equals(languageManager.getPlayerLocale(id))
                     || NmsAccess.containerSlotCount(player, ticket.window) <= 0) return;
             org.bukkit.inventory.ItemStack cursor = player.getItemOnCursor();
             if (cursor != null && cursor.getType() != org.bukkit.Material.AIR) return;
-            if (session.window.current(ticket)) player.updateInventory();
+            if (active(id, session) && session.window.current(ticket)) player.updateInventory();
         } catch (RuntimeException | LinkageError failure) {
             if (debug) plugin.getLogger().warning("Inventory refresh unavailable: " + failure);
         } finally {
@@ -1092,46 +1145,82 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
         }
     }
 
-    private Function<String,String> inventoryLocalizer(Player player, String locale, int window, Function<String,String> fallback) {
-        if (!remoteItems || window <= 0) return fallback;
-        UUID id = player.getUniqueId();
-        PlayerUiState session = state(player);
-        WindowState.Ticket ticket = session.window.items(window, locale);
-        if (ticket == null) return fallback;
-        if (session.window.refreshing(ticket)) return localizer(locale, false, false);
-        Consumer<CompletableFuture<Void>> observe = job -> {
-            if (!session.window.watch(ticket, job)) return;
-            job.whenComplete((result, error) -> {
-                WindowState.Ticket ready = session.window.complete(job, error == null && TranslationService.hasNewResult(job));
-                if (ready == null || deferredExecutor.isShutdown() || uiStates.get(id) != session) return;
-                Bukkit.getScheduler().runTaskLater(plugin, () -> refreshInventory(player, session, ready, true), 6L);
-            });
-        };
-        // No session/window lock is held during translation, even when a completed job notifies inline.
-        return TextComponents.contextual(translationService, locale, text -> {
-            try (TranslationService.Scope ignored = translationService.viewing(ticket.token)) {
-                return languageManager.localizeItem(text, locale, refreshItems ? observe : null);
-            }
+    private void watchItem(UUID id, PlayerUiState session, WindowState.Ticket ticket, int slot, CompletableFuture<Void> job) {
+        if (!session.window.watch(ticket, job, slot)) return;
+        job.whenComplete((result, error) -> {
+            WindowState.Ticket ready = session.window.complete(job, error == null && TranslationService.hasNewResult(job));
+            if (ready == null || !active(id, session)) return;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!active(id, session) || !session.window.current(ready)) return;
+                Player player = plugin.getServer().getPlayer(id);
+                if (player != null) refreshInventory(player, session, ready, true);
+            }, session.window.delayTicks());
         });
     }
 
-    private boolean handleWindowItems(WrapperPlayServerWindowItems wrapper, Function<String, String> localizer, String locale) {
-        if (!itemsWindow) return false;
-        List<ItemStack> items = wrapper.getItems();
-        if (items == null || items.isEmpty()) return false;
-        boolean changed = false;
-        for (ItemStack item : items) {
-            changed |= translateItem(wrapper, item, localizer, locale);
+    private static final class ItemText {
+        String result;
+        CompletableFuture<Void> job;
+    }
+
+    /** Packet-local only. Identical GUI buttons share lookups, but never between name and lore scopes.
+     * The completion callback captures IDs and a ticket, not this packet's memo or an ItemStack. */
+    private final class ItemLookup {
+        final Function<String,String> name, lore;
+        private WindowState.Ticket ticket;
+        private int slot;
+
+        ItemLookup(Function<String,String> fallback) {
+            name = lore = fallback;
         }
-        return changed;
+
+        ItemLookup(Player player, String locale, Function<String,String> fallback, int window, int slot) {
+            this.slot = slot;
+            if (!remoteItems || window <= 0) {
+                name = lore = fallback;
+                return;
+            }
+            UUID id = player.getUniqueId();
+            PlayerUiState session = uiStates.get(id);
+            if (session != null && slot >= -1 && active(id, session) && locale.equals(languageManager.getPlayerLocale(id))) {
+                ticket = session.window.items(window, locale);
+            }
+            // A late packet must not recreate a view or submit unscoped remote work.
+            if (ticket == null) {
+                name = lore = localizer(locale, false, false);
+                return;
+            }
+            if (session.window.refreshing(ticket)) {
+                name = lore = localizer(locale, false, false);
+                return;
+            }
+            session.window.replace(ticket, slot);
+            name = lookup(id, session, locale);
+            lore = slot == -1 ? lookup(id, session, locale) : name;
+        }
+
+        TranslationService.Scope viewing() {
+            return ticket == null ? null : translationService.viewing(ticket.token);
+        }
+
+        private Function<String,String> lookup(UUID id, PlayerUiState session, String locale) {
+            Map<String, ItemText> memo = slot == -1 ? new HashMap<>() : null;
+            return TextComponents.contextual(translationService, locale, text -> {
+                ItemText value = memo == null ? null : memo.get(text);
+                if (value == null) {
+                    if (!session.window.current(ticket)) return languageManager.localize(text, locale);
+                    ItemText found = new ItemText();
+                    found.result = languageManager.localizeItem(text, locale, refreshItems ? job -> found.job = job : null);
+                    if (memo != null && memo.size() < 512) memo.put(text, found);
+                    value = found;
+                }
+                if (value.job != null) watchItem(id, session, ticket, slot, value.job);
+                return value.result;
+            });
+        }
     }
 
-    private boolean handleSetSlot(WrapperPlayServerSetSlot wrapper, Function<String, String> localizer, String locale) {
-        if (!itemsSetSlot) return false;
-        return translateItem(wrapper, wrapper.getItem(), localizer, locale);
-    }
-
-    private boolean handleEquipment(WrapperPlayServerEntityEquipment wrapper, Function<String, String> localizer, String locale) {
+    private boolean handleEquipment(WrapperPlayServerEntityEquipment wrapper, ItemLookup localizer, String locale) {
         if (!itemsEquipment) return false;
         List<Equipment> equipment = wrapper.getEquipment();
         if (equipment == null || equipment.isEmpty()) return false;
@@ -1143,10 +1232,10 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
     }
 
     /** From 1.20.5 the display name and lore are components. Keep all unrelated component patches intact. */
-    private boolean translateItemComponents(PacketWrapper<?> holder, ItemStack item, Function<String, String> localizer, String locale) {
+    private boolean translateItemComponents(PacketWrapper<?> holder, ItemStack item, ItemLookup localizer, String locale) {
         if (!item.hasComponentPatches()) return false;
         Component name = item.getComponentOr(ComponentTypes.CUSTOM_NAME, null);
-        Component translated = translateComponent(holder, name, localizer);
+        Component translated = translateComponent(holder, name, localizer.name);
         ItemLore lore = item.getComponentOr(ComponentTypes.LORE, null);
         List<Component> changedLines = null;
         if (lore != null && !lore.getLines().isEmpty()) {
@@ -1154,7 +1243,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
             List<Component> lines = lore.getLines();
             List<String> raw = new ArrayList<>(lines.size());
             for (Component line : lines) raw.add(serializer.asJson(line));
-            List<String> rendered = translateLore(raw, localizer, locale);
+            List<String> rendered = translateLore(raw, localizer.lore, locale);
             if (!raw.equals(rendered)) {
                 changedLines = new ArrayList<>(rendered.size());
                 for (int i = 0; i < rendered.size(); i++) {
@@ -1170,7 +1259,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
         return translated != null || changedLines != null;
     }
 
-    private boolean translateItem(PacketWrapper<?> wrapper, ItemStack item, Function<String, String> localizer, String locale) {
+    private boolean translateItem(PacketWrapper<?> wrapper, ItemStack item, ItemLookup localizer, String locale) {
         if (item == null || item.isEmpty()) return false;
         // Use the server packet format even for clients connected through a protocol translator.
         if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_20_5)) {
@@ -1186,7 +1275,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
         boolean changed = false;
         if (name != null) {
             String original = name.getValue();
-            String translated = TextComponents.translateJson(original, localizer);
+            String translated = TextComponents.translateJson(original, localizer.name);
             if (translated != null && !translated.equals(original)) {
                 display.setTag("Name", new NBTString(translated));
                 changed = true;
@@ -1199,7 +1288,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
                 if (line == null) return changed;
                 raw.add(line.getValue());
             }
-            List<String> rendered = translateLore(raw, localizer, locale);
+            List<String> rendered = translateLore(raw, localizer.lore, locale);
             if (!raw.equals(rendered)) {
                 NBTList<NBTString> replacement = NBTList.createStringList();
                 for (String line : rendered) replacement.addTag(new NBTString(line));
@@ -1213,7 +1302,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
     private List<String> translateLore(List<String> lines, Function<String, String> localizer, String locale) {
         try (TranslationService.Scope ignored = translationService.nested("item-lore")) {
             if (!multilineLore) return LoreLayout.translateLines(lines, localizer);
-            return LoreLayout.translate(lines, localizer, loreWidth, localizer(locale, false, false));
+            return LoreLayout.translate(lines, localizer, loreWidth, text -> languageManager.localize(text, locale));
         }
     }
 
@@ -1239,15 +1328,20 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
             }
             return false;
         }
-        if (!scoreboardObjective || wrapper.getDisplayName() == null) return false;
-        String original = LegacyComponent.wrapOrEmpty(wrapper.getDisplayName()).getLegacy();
-        synchronized (state) {
-            state.objectives.put(wrapper.getName(), new ObjectiveState(wrapper.getName(), original,
-                    wrapper.getRenderType(), wrapper.getScoreFormat()));
+        if (!scoreboardObjective) return false;
+        if (wrapper.getDisplayName() == null) {
+            synchronized (state) { state.objectives.remove(wrapper.getName()); }
+            return false;
         }
-        String translated = state.board.display(original, localizer);
+        String original = readField(state.board, wrapper.getSerializers(), LegacyComponent.wrapOrEmpty(wrapper.getDisplayName()));
+        ObjectiveState objective = new ObjectiveState(wrapper.getName(), original, wrapper.getRenderType(), wrapper.getScoreFormat());
+        synchronized (state) {
+            state.objectives.put(wrapper.getName(), objective);
+        }
+        String translated = renderField(state.board, original, localizer);
         if (original.equals(translated)) return false;
-        wrapper.setDisplayName(new LegacyComponent(translated).getComponent());
+        wrapper.setDisplayName(writeField(state.board, wrapper.getSerializers(), translated).getComponent());
+        synchronized (state) { objective.sent = translated; }
         return true;
     }
 
@@ -1275,11 +1369,13 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
     private Component scoreDisplay(PacketWrapper<?> wrapper, String key, Component display, PlayerUiState state,
                                    Function<String, String> localizer) {
         if (display != null) {
-            Component translated = translateComponent(wrapper, display, localizer);
-            return translated == null ? display : translated;
+            AdventureSerializer serializer = wrapper.getSerializers();
+            String original = serializer.asJson(display);
+            String translated = ScoreboardLayout.component(original, localizer);
+            return original.equals(translated) ? display : serializer.fromJson(translated);
         }
         if (isPlayerEntry(key) || isEntryInAnyTeam(state, key)) return null;
-        String translated = TextComponents.translateLegacy(key, localizer);
+        String translated = ScoreboardLayout.fit(key, Integer.MAX_VALUE, localizer);
         return key.equals(translated) || !hasVisibleText(translated) ? null : new LegacyComponent(translated).getComponent();
     }
 
@@ -1426,7 +1522,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
         List<String> members = wrapper.getPlayers() == null ? new ArrayList<>() : new ArrayList<>(wrapper.getPlayers());
         Optional<WrapperPlayServerTeams.ScoreBoardTeamInfo> optional = wrapper.getTeamInfo();
         TeamState team;
-        boolean canSplit;
+        AdventureSerializer serializer = wrapper.getSerializers();
         synchronized (state) {
             TeamState previous = state.teams.get(name);
             if (mode == WrapperPlayServerTeams.TeamMode.REMOVE) {
@@ -1444,35 +1540,54 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
             // UPDATE changes formatting, not membership. An empty list here does NOT empty a team.
             if (mode == WrapperPlayServerTeams.TeamMode.UPDATE && previous != null) members = new ArrayList<>(previous.rawPlayers);
             WrapperPlayServerTeams.ScoreBoardTeamInfo info = optional.get();
-            team = new TeamState(name, readLegacy(info.getLegacyDisplayName()), readLegacy(info.getLegacyPrefix()),
-                    readLegacy(info.getLegacySuffix()), info.getTagVisibility(), info.getCollisionRule(), info.getColor(),
+            team = new TeamState(name, readField(state.board, serializer, info.getLegacyDisplayName()),
+                    readField(state.board, serializer, info.getLegacyPrefix()), readField(state.board, serializer, info.getLegacySuffix()),
+                    info.getTagVisibility(), info.getCollisionRule(), info.getColor(),
                     info.getOptionData(), members);
-            canSplit = canSplitToSuffix(members);
             state.teams.put(name, team);
         }
         if (!scoreboardTeam) return false;
         WrapperPlayServerTeams.ScoreBoardTeamInfo info = optional.get();
-        String display = state.board.display(team.display, localizer);
-        String[] lines = state.board.team(team.prefix, team.suffix, canSplit, localizer);
-        boolean changed = false;
-        if (!Objects.equals(display, team.display)) {
-            info.setLegacyDisplayName(new LegacyComponent(display));
-            changed = true;
+        String[] next = renderTeam(state.board, team, localizer);
+        if (Arrays.equals(next, team.sent)) return false;
+        if (!Objects.equals(next[0], team.display)) {
+            info.setLegacyDisplayName(writeField(state.board, serializer, next[0]));
         }
-        if (!Objects.equals(lines[0], team.prefix)) {
-            info.setLegacyPrefix(new LegacyComponent(lines[0]));
-            changed = true;
+        if (!Objects.equals(next[1], team.prefix)) {
+            info.setLegacyPrefix(writeField(state.board, serializer, next[1]));
         }
-        if (!Objects.equals(lines[1], team.suffix)) {
-            info.setLegacySuffix(new LegacyComponent(lines[1]));
-            changed = true;
+        if (!Objects.equals(next[2], team.suffix)) {
+            info.setLegacySuffix(writeField(state.board, serializer, next[2]));
         }
-        return changed;
+        synchronized (state) { team.sent = next; }
+        return true;
     }
 
+    // Modern fields must not round-trip through legacy text: that loses RGB, fonts and children.
+    private String readField(ScoreboardLayout board, AdventureSerializer serializer, LegacyComponent component) {
+        if (component == null) return null;
+        return board == legacyLayout ? component.getLegacy() : serializer.asJson(component.getComponent());
+    }
 
-    private static String readLegacy(LegacyComponent component) {
-        return component == null ? null : component.getLegacy();
+    private LegacyComponent writeField(ScoreboardLayout board, AdventureSerializer serializer, String value) {
+        if (value == null) return LegacyComponent.empty();
+        return board == legacyLayout ? new LegacyComponent(value) : new LegacyComponent(serializer.fromJson(value));
+    }
+
+    private String renderField(ScoreboardLayout board, String source, Function<String,String> localizer) {
+        if (source == null) return null;
+        return board == legacyLayout ? board.display(source, localizer) : ScoreboardLayout.component(source, localizer);
+    }
+
+    private String[] renderTeam(ScoreboardLayout board, TeamState team, Function<String,String> localizer) {
+        String display = renderField(board, team.display, localizer);
+        if (board == legacyLayout) {
+            String[] row = board.team(team.prefix, team.suffix, canSplitToSuffix(team.rawPlayers), localizer);
+            return new String[]{display, row[0], row[1]};
+        }
+        String prefix = renderField(board, team.prefix, localizer);
+        String label = team.prefix == null ? null : new TextComponents.Message(team.prefix).visibleText();
+        return new String[]{display, prefix, renderField(board, team.suffix, ScoreboardLayout.valueLocalizer(label, localizer))};
     }
 
     /** 只允许跨越零宽的颜色代码；空格占宽，不能挪动其两边的内容。 */
@@ -1486,10 +1601,6 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
 
 
     // A stand-alone menu title can share its spelling with a player, unlike chat or an item name.
-    private Function<String,String> titleLocalizer(String locale, Function<String,String> fallback) {
-        return ScoreboardLayout.withStrategy(knownTitleLocalizer(locale, fallback), locale, boardStrategy, autoShort);
-    }
-
     private Function<String,String> knownTitleLocalizer(String locale, Function<String,String> fallback) {
         Function<String,String> title = text -> {
             String label = translationService.knownTitle(text, locale);
@@ -1499,40 +1610,39 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
     }
 
     private Function<String, String> boardLocalizer(Player player, String locale) {
-        Function<String, String> local = localizer(locale, false, false);
-        return boardLocalizer(player, locale, local, remoteScoreboard);
+        return boardLocalizer(player, state(player), locale, remoteScoreboard, false);
     }
 
     /** Combine simultaneous cache completions into a single refresh for this connection. */
-    private Function<String, String> boardLocalizer(Player player, String locale, Function<String, String> local, boolean prefetch) {
-        PlayerUiState session = state(player);
+    private Function<String, String> boardLocalizer(Player player, PlayerUiState session, String locale,
+                                                    boolean prefetch, boolean title) {
         UUID id = player.getUniqueId();
-        Function<String,String> translator = text -> {
-            String override = boardLabels.match(text, locale);
-            if (override != null && !plugin.getPlayerNames().contains(text)) return override;
-            if (prefetch && text != null && !text.startsWith("i18n:")) {
-                CompletableFuture<Void> ready = translationService.warmAsync(text, locale, true);
-                if (!ready.isDone()) {
-                    boolean observe;
-                    synchronized (session) { observe = session.pendingScoreboard.add(ready); }
-                    if (observe) ready.thenRun(() -> {
-                        synchronized (session) {
-                            session.pendingScoreboard.remove(ready);
-                            if (!TranslationService.hasNewResult(ready) || session.scoreboardRefreshPending || deferredExecutor.isShutdown() || uiStates.get(id) != session) return;
-                            session.scoreboardRefreshPending = true;
-                        }
-                        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                            synchronized (session) { session.scoreboardRefreshPending = false; }
-                            if (uiStates.get(id) == session && !deferredExecutor.isShutdown() && player.isOnline()) {
-                                refreshPlayer(player, true);
-                            }
-                        }, 1L);
-                    });
-                }
+        Consumer<CompletableFuture<Void>> observe = ready -> {
+            synchronized (session) {
+                if (session.pendingScoreboard.size() >= 128 || !session.pendingScoreboard.add(ready)) return;
             }
-            return local.apply(text);
+            ready.whenComplete((unused, failure) -> {
+                synchronized (session) {
+                    session.pendingScoreboard.remove(ready);
+                    if (failure != null || !TranslationService.hasNewResult(ready) || session.scoreboardRefreshPending
+                            || !active(id, session) || !locale.equals(languageManager.getPlayerLocale(id))) return;
+                    session.scoreboardRefreshPending = true;
+                }
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    synchronized (session) { session.scoreboardRefreshPending = false; }
+                    if (active(id, session) && player.isOnline()) refreshPlayer(player, true);
+                }, 1L);
+            });
         };
-        return ScoreboardLayout.withStrategy(translator, locale, boardStrategy, autoShort);
+        // As for tab/bossbar, the active scope selects the scene. One lookup returns both the
+        // provisional value and any pending request, including a completion racing this call.
+        Function<String,String> lookup = prefetch ? text -> languageManager.localizeItem(text, locale, observe)
+                : text -> languageManager.localize(text, locale);
+        return ScoreboardLayout.withStrategy(title ? knownTitleLocalizer(locale, lookup) : lookup,
+                locale, boardStrategy, autoShort, text -> {
+            String override = boardLabels.match(text, locale);
+            return override != null && !plugin.getPlayerNames().contains(text) ? override : null;
+        });
     }
 
     /** Only display fields can make the round trip. In particular never replay ADD, spawn or a metadata list. */
@@ -1802,7 +1912,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
     }
 
     private void refreshPlayer(final Player player, final boolean scoreboardOnly) {
-        if (player == null || deferredExecutor.isShutdown()) return;
+        if (player == null || deferredExecutor.isShutdown() || plugin.getTranslationService() != translationService) return;
         if (!Bukkit.isPrimaryThread()) {
             Bukkit.getScheduler().runTask(plugin, () -> refreshPlayer(player, scoreboardOnly));
             return;
@@ -1816,44 +1926,64 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
             if (itemsWindow || itemsSetSlot) refreshInventory(player, state);
         }
 
-        try (TranslationService.Scope ignored = translationService.scope(player.getUniqueId(), "scoreboard")) {
-            refreshBoard(player, scoreboardOnly, state);
+        synchronized (state) {
+            if (state.objectives.isEmpty() && state.teams.isEmpty() && state.scores.isEmpty()) return;
+        }
+        // Order the read AND silent sends with REMOVE/UPDATE on this connection. Never queue
+        // a packet snapshot from the tick thread that could resurrect a removed score or team.
+        try {
+            User user = PacketEvents.getAPI().getPlayerManager().getUser(player);
+            if (user == null || user.getChannel() == null) return;
+            ChannelHelper.runInEventLoop(user.getChannel(), () -> {
+                if (!active(id, state) || !ChannelHelper.isOpen(user.getChannel()) || user.getEncoderState() != ConnectionState.PLAY) return;
+                try (TranslationService.Scope ignored = translationService.scope(id, "scoreboard")) {
+                    refreshBoard(player, user, scoreboardOnly, state);
+                } catch (RuntimeException | LinkageError failure) {
+                    if (debug) plugin.getLogger().warning("Board refresh failed: " + failure);
+                }
+            });
+        } catch (RuntimeException | LinkageError failure) {
+            if (debug) plugin.getLogger().warning("Board refresh unavailable: " + failure);
         }
     }
 
-    private void refreshBoard(Player player, boolean scoreboardOnly, PlayerUiState state) {
-        String locale = languageManager.getPlayerLocale(player.getUniqueId());
-        Function<String, String> localizer = boardLocalizer(player, locale, localizer(locale, false, false), !scoreboardOnly && remoteScoreboard);
+    private void refreshBoard(Player player, User user, boolean scoreboardOnly, PlayerUiState state) {
+        UUID id = player.getUniqueId();
+        String locale = languageManager.getPlayerLocale(id);
+        boolean prefetch = !scoreboardOnly && remoteScoreboard;
+        Function<String, String> localizer = boardLocalizer(player, state, locale, prefetch, false);
+        Function<String, String> titles = boardLocalizer(player, state, locale, prefetch, true);
+        AdventureSerializer serializer = user.getSerializers();
         List<PacketWrapper<?>> packets = new ArrayList<>();
         List<WrapperPlayServerUpdateScore> scoreRemovals = new ArrayList<>();
+        List<Runnable> sent = new ArrayList<>();
 
         synchronized (state) {
             for (ObjectiveState objective : state.objectives.values()) {
-                String display = objective.display == null ? ""
-                        : state.board.display(objective.display, titleLocalizer(locale, localizer));
+                String display = renderField(state.board, objective.display, titles);
+                if (Objects.equals(display, objective.sent)) continue;
                 packets.add(new WrapperPlayServerScoreboardObjective(
                         objective.name,
                         WrapperPlayServerScoreboardObjective.ObjectiveMode.UPDATE,
-                        new LegacyComponent(display).getComponent(),
+                        writeField(state.board, serializer, display).getComponent(),
                         objective.renderType == null ? WrapperPlayServerScoreboardObjective.RenderType.INTEGER : objective.renderType, objective.format));
+                sent.add(() -> objective.sent = display);
             }
 
             if (scoreboardTeam) {
                 for (TeamState team : state.teams.values()) {
-                    String display = team.display == null ? ""
-                            : state.board.display(team.display, localizer);
-                    String[] split = state.board.team(team.prefix, team.suffix, canSplitToSuffix(team.rawPlayers), localizer);
-                    String prefix = split[0] == null ? "" : split[0];
-                    String suffix = split[1] == null ? "" : split[1];
+                    String[] next = renderTeam(state.board, team, localizer);
+                    if (Arrays.equals(next, team.sent)) continue;
                     WrapperPlayServerTeams.ScoreBoardTeamInfo info = new WrapperPlayServerTeams.ScoreBoardTeamInfo(
-                            new LegacyComponent(display),
-                            new LegacyComponent(prefix),
-                            new LegacyComponent(suffix),
+                            writeField(state.board, serializer, next[0]),
+                            writeField(state.board, serializer, next[1]),
+                            writeField(state.board, serializer, next[2]),
                             team.visibility == null ? WrapperPlayServerTeams.NameTagVisibility.ALWAYS : team.visibility,
                             team.collision == null ? WrapperPlayServerTeams.CollisionRule.ALWAYS : team.collision,
                             team.color,
                             team.optionData == null ? WrapperPlayServerTeams.OptionData.NONE : team.optionData);
                     packets.add(new WrapperPlayServerTeams(team.name, WrapperPlayServerTeams.TeamMode.UPDATE, info, new ArrayList<>(team.rawPlayers)));
+                    sent.add(() -> team.sent = next);
                 }
             }
 
@@ -1869,8 +1999,8 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
                     if (!Objects.equals(display, score.sentDisplay)) {
                         update.setEntityDisplayName(display);
                         packets.add(update);
-                        row.setValue(new ScoreState(score.objective, score.entry, score.value, score.entry,
-                                true, score.display, display, score.format));
+                        sent.add(() -> row.setValue(new ScoreState(score.objective, score.entry, score.value, score.entry,
+                                true, score.display, display, score.format)));
                     }
                     continue;
                 }
@@ -1891,23 +2021,24 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
                         WrapperPlayServerUpdateScore.Action.REMOVE_ITEM, score.objective, Optional.empty()));
                 packets.add(new WrapperPlayServerUpdateScore(desired, WrapperPlayServerUpdateScore.Action.CREATE_OR_UPDATE_ITEM,
                         score.objective, Optional.of(score.value)));
-                row.setValue(new ScoreState(score.objective, score.entry, score.value, desired));
+                ScoreState next = new ScoreState(score.objective, score.entry, score.value, desired);
+                sent.add(() -> row.setValue(next));
+            }
+            if (packets.isEmpty() || !active(id, state) || !locale.equals(languageManager.getPlayerLocale(id))) return;
+            for (PacketWrapper<?> removal : scoreRemovals) user.sendPacketSilently(removal);
+            for (int i = 0; i < packets.size(); i++) {
+                user.sendPacketSilently(packets.get(i));
+                sent.get(i).run();
             }
         }
-
-        // All board changes are already translated. Sending on this tick avoids resurrecting removed rows.
-        if (uiStates.get(player.getUniqueId()) != state || deferredExecutor.isShutdown()) return;
-        PlayerManager manager = PacketEvents.getAPI().getPlayerManager();
-        for (PacketWrapper<?> removal : scoreRemovals) manager.sendPacketSilently(player, removal);
-        for (PacketWrapper<?> packet : packets) manager.sendPacketSilently(player, packet);
     }
 
     /** Resolve the Bukkit player on the main thread, then order the final checks and send with outbound packets. */
     private void scheduleDisplays(UUID id, PlayerUiState session) {
-        if (deferredExecutor.isShutdown() || uiStates.get(id) != session) return;
+        if (!active(id, session)) return;
         try {
             Bukkit.getScheduler().runTask(plugin, () -> {
-                if (deferredExecutor.isShutdown() || uiStates.get(id) != session) return;
+                if (!active(id, session)) return;
                 try {
                     Player player = plugin.getServer().getPlayer(id);
                     User user = player == null || !player.isOnline() ? null : PacketEvents.getAPI().getPlayerManager().getUser(player);
@@ -1930,7 +2061,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
         DisplayState displays = session.displays;
         boolean active = false;
         try {
-            if (deferredExecutor.isShutdown() || uiStates.get(id) != session || !ChannelHelper.isOpen(user.getChannel())
+            if (!active(id, session) || !ChannelHelper.isOpen(user.getChannel())
                     || user.getEncoderState() != ConnectionState.PLAY) return;
             active = true;
             for (DisplayState.Work work : displays.batch()) {
@@ -1943,7 +2074,7 @@ public final class PacketEventsTranslator implements net.bai.cpi18n.integration.
                     String footer = view.footer == null ? null : TextComponents.translateJson(view.footer, local);
                     if (!view.changed(text, footer)) continue;
                     PacketWrapper<?> packet = DisplayPackets.update(view, text, footer, user.getSerializers());
-                    if (deferredExecutor.isShutdown() || uiStates.get(id) != session || !displays.current(work)
+                    if (!active(id, session) || !displays.current(work)
                             || !locale.equals(languageManager.getPlayerLocale(id))) continue;
                     user.sendPacketSilently(packet);
                     view.sent(text, footer);
